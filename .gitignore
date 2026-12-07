@@ -1,0 +1,68 @@
+# ── Python ───────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+.pip-tmp/
+
+# ── Datasets (too large for git) ─────────────────────────────
+datasets/raw/
+datasets/processed/
+datasets/splits/
+
+# ── Runtime state
+runtime/blocked_ips.json
+
+# Keep folder structure and events
+!runtime/
+!runtime/events/
+!runtime/events/.gitkeep
+!runtime/events/hyperledger_events.jsonl
+
+# ── Attack simulator build output ────────────────────────────
+attack_simulator/dist/
+attack_simulator/build/
+attack_simulator/__pycache__/
+
+# ── Node.js / Next.js ─────────────────────────────────────────
+k-ra3p-ui/k-ra3p-ui/node_modules/
+k-ra3p-ui/k-ra3p-ui/.next/
+
+# ── Secrets — NEVER commit ───────────────────────────────────
+.env
+.env.local
+integration/windows_ml_service/.env
+*.token
+secrets/**
+!secrets/**/.gitkeep
+scratch/
+
+# ── Backups ───────────────────────────────────────────────────
+backup/
+**/backup/
+*.backup-*
+*.pre-*
+*.bak
+
+# ── PSAC / proprietary files ─────────────────────────────────
+*.psac
+*.psacprj
+
+# ── OS ───────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ──────────────────────────────────────────────────────
+.idea/
+.vscode/settings.json
+*.swp
+
+# ── Logs ─────────────────────────────────────────────────────
+*.log
+/tmp/

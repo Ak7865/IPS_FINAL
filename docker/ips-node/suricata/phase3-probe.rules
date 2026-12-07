@@ -1,0 +1,8 @@
+# Harmless lab-only signatures used to verify packet capture -> EVE -> SQLite.
+# They alert on explicitly selected HTTP lab probe and SQLi patterns and do not block traffic.
+alert http any any -> any any (msg:"KRAP3 Phase 3 packet path verification"; flow:established,to_server; http.uri; content:"/phase3-probe"; startswith; sid:99000001; rev:1;)
+alert http any any -> any any (msg:"IPS Lab SQLi UNION SELECT probe"; flow:established,to_server; http.uri; content:"UNION"; nocase; content:"SELECT"; nocase; distance:0; sid:99000010; rev:1;)
+alert http any any -> any any (msg:"IPS Lab SQLi tautology probe"; flow:established,to_server; http.uri; content:"OR"; nocase; content:"1=1"; distance:0; sid:99000011; rev:1;)
+alert http any any -> any any (msg:"IPS Lab SQLi quote tautology probe"; flow:established,to_server; http.uri; content:"'1'='1"; sid:99000012; rev:1;)
+alert http any any -> any 8095 (msg:"IPS Lab HTTP Brute Force login probe"; flow:established,to_server; http.method; content:"POST"; http.uri; content:"/rest/user/login"; startswith; threshold: type threshold, track by_src, count 5, seconds 30; sid:99000020; rev:1;)
+alert http any any -> any 8095 (msg:"IPS Lab HTTP DoS/DDoS high-rate probe"; flow:established,to_server; http.method; content:"GET"; http.uri; content:"/api/Challenges"; startswith; threshold: type threshold, track by_dst, count 10, seconds 10; sid:99000021; rev:1;)

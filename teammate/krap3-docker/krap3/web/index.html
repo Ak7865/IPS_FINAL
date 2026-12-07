@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KRAP3 Node Portal</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f0f2f5;
+      color: #333333;
+      padding: 30px 15px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 440px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #dcdcdc;
+      border-radius: 6px;
+      padding: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+      transition: max-width 0.2s ease;
+    }
+    .container.wide {
+      max-width: 860px;
+    }
+    .header {
+      margin-bottom: 20px;
+      text-align: center;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 14px;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #111111;
+    }
+    .header p {
+      font-size: 13px;
+      color: #666666;
+      margin-top: 4px;
+    }
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid #dcdcdc;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 9px 4px;
+      background: none;
+      border: none;
+      border-bottom: 2px solid transparent;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 500;
+      color: #666666;
+      text-align: center;
+    }
+    .tab-btn.active {
+      color: #0066cc;
+      border-bottom-color: #0066cc;
+    }
+    .form-group {
+      margin-bottom: 14px;
+    }
+    .form-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .form-col {
+      flex: 1;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #444444;
+    }
+    input[type="text"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: 13px;
+      border: 1px solid #cccccc;
+      border-radius: 4px;
+      outline: none;
+      background: #ffffff;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: #0066cc;
+    }
+    textarea {
+      resize: vertical;
+      min-height: 55px;
+      font-family: monospace;
+      font-size: 12px;
+    }
+    .btn {
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-block;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background-color: #0066cc;
+      color: #ffffff;
+      border-color: #0066cc;
+    }
+    .btn-primary:hover {
+      background-color: #0052a3;
+    }
+    .btn-secondary {
+      background: #f4f6f8;
+      border-color: #cccccc;
+      color: #444444;
+    }
+    .btn-secondary:hover {
+      background: #e5e7eb;
+    }
+    .btn-sm {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    .btn-block {
+      width: 100%;
+    }
+    .alert {
+      padding: 10px 12px;
+      border-radius: 4px;
+      font-size: 13px;
+      margin-bottom: 16px;
+      display: none;
+    }
+    .alert-error {
+      background-color: #fdf2f2;
+      border: 1px solid #f8b4b4;
+      color: #9b1c1c;
+    }
+    .alert-success {
+      background-color: #f3faf7;
+      border: 1px solid #84e1bc;
+      color: #0e9f6e;
+    }
+    .card-section {
+      background: #fafbfc;
+      border: 1px solid #e5e7eb;
+      border-radius: 5px;
+      padding: 14px;
+      margin-bottom: 18px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #222222;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-size: 12px;
+    }
+    table.data-table th, table.data-table td {
+      padding: 8px 10px;
+      border: 1px solid #e5e7eb;
+      text-align: left;
+    }
+    table.data-table th {
+      background: #f0f2f5;
+      font-weight: 600;
+      color: #444444;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 3px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-online { background: #def7ec; color: #03543f; }
+    .badge-offline { background: #fde8e8; color: #9b1c1c; }
+    .badge-channel { background: #e1effe; color: #1e429f; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .btn-danger {
+      background-color: #c81e1e;
+      color: #ffffff;
+      border-color: #c81e1e;
+    }
+    .btn-danger:hover {
+      background-color: #9b1c1c;
+    }
+    .code-text {
+      font-family: monospace;
+      font-size: 11px;
+      background: #eee;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="mainContainer" class="container">
+    <div class="header">
+      <h1>KRAP3 Node Portal</h1>
+      <p>Decentralized Fabric Appliance & Intrusion Prevention</p>
+    </div>
+
+    <div id="alertBox" class="alert"></div>
+
+    <!-- Auth View (Login / Register) -->
+    <div id="authView">
+      <div class="tabs">
+        <button type="button" id="tabLogin" class="tab-btn active" onclick="switchAuthTab('login')">Sign In</button>
+        <button type="button" id="tabRegister" class="tab-btn" onclick="switchAuthTab('register')">Register Organization</button>
+      </div>
+
+      <p id="authSubtitle" style="font-size: 12px; color: #666; margin-bottom: 14px; text-align: center;">Sign in with your organization credentials.</p>
+
+      <form id="authForm" onsubmit="handleAuthSubmit(event)">
+        <div class="form-group">
+          <label for="orgName">Organization Name</label>
+          <input type="text" id="orgName" required placeholder="e.g. Org1">
+        </div>
+
+        <div class="form-group">
+          <label for="password">Password</label>
+          <input type="password" id="password" required placeholder="Enter password">
+        </div>
+
+        <button type="submit" id="submitAuthBtn" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+    </div>
+
+    <!-- Main Dashboard View (When Logged In) -->
+    <div id="dashboardView" style="display: none;">
+      <!-- Dashboard Navigation Tabs -->
+      <div class="tabs">
+        <button id="navStatus" class="tab-btn active" onclick="switchDashTab('status')">Node & Channels</button>
+        <button id="navRules" class="tab-btn" onclick="switchDashTab('rules')">Suricata Rules</button>
+        <button id="navEvents" class="tab-btn" onclick="switchDashTab('events')">Ledger Events</button>
+      </div>
+
+      <!-- Tab 1: Node Status & Channel Discovery -->
+      <div id="paneStatus">
+        <div class="card-section">
+          <div class="card-title">Node & Service Status</div>
+          <table class="data-table">
+            <tr><th style="width: 35%;">Organization</th><td id="dashOrgName">--</td></tr>
+            <tr><th>Fabric Peer</th><td id="dashPeerStatus">Checking...</td></tr>
+            <tr><th>Fabric Orderer</th><td id="dashOrdererStatus">Checking...</td></tr>
+            <tr><th>Current Channel</th><td id="dashChannelStatus"><span class="status-badge badge-offline">None</span></td></tr>
+            <tr><th>API Port / UI Port</th><td><span class="code-text" id="dashApiPort">8080</span> / <span class="code-text" id="dashUiPort">3000</span></td></tr>
+          </table>
+        </div>
+
+        <!-- Pending Consensus Notice -->
+        <div id="pendingJoinBox" style="display: none; background: #fffbeb; border: 1px solid #fde68a; border-radius: 4px; padding: 12px; margin-bottom: 16px;">
+          <div style="font-weight: 600; color: #92400e; font-size: 13px;">Consensus Join Request Pending</div>
+          <div style="font-size: 12px; color: #78350f; margin-top: 4px;" id="pendingJoinMsg">
+            Request submitted for channel. Awaiting consensus from all channel admins.
+          </div>
+          <div style="margin-top: 8px;">
+            <button onclick="checkJoinStatus()" class="btn btn-secondary btn-sm">Check Approval Status</button>
+          </div>
+        </div>
+
+        <!-- Admin Consensus Approvals Section -->
+        <div class="card-section" id="adminRequestsSection" style="display: none;">
+          <div class="card-title">
+            <span>Pending Channel Join Requests (Consensus Required)</span>
+            <button onclick="loadAdminRequests()" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <p style="font-size: 12px; color: #666; margin-bottom: 10px;">As a channel admin, your vote is required to admit new peer organizations to the channel.</p>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Requester Org</th>
+                <th>Target Channel</th>
+                <th>Endpoint</th>
+                <th>Approvals</th>
+                <th>Decision</th>
+              </tr>
+            </thead>
+            <tbody id="adminRequestsTableBody">
+              <tr><td colspan="5" style="text-align:center; color:#888;">No pending join requests.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Channel Management -->
+        <div class="card-section">
+          <div class="card-title">
+            <span>Discovered Channels & Networks</span>
+            <button onclick="refreshNetworks()" class="btn btn-secondary btn-sm">Refresh Discovery</button>
+          </div>
+          <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Discovery Server: <code id="dashDiscoveryUrl">http://localhost:8090</code></p>
+          
+          <table class="data-table" id="networksTable">
+            <thead>
+              <tr>
+                <th>Channel Name</th>
+                <th>Bootstrap Org</th>
+                <th>Active Nodes</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody id="networksTableBody">
+              <tr><td colspan="4" style="text-align:center; color:#888;">Scanning discovery registry...</td></tr>
+            </tbody>
+          </table>
+
+          <div style="margin-top: 15px; border-top: 1px dashed #ddd; padding-top: 12px;">
+            <div style="font-weight: 600; font-size: 13px; margin-bottom: 8px;">Create New Channel</div>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="newChannelInput" placeholder="Enter channel name (e.g. security-channel)" style="flex: 1;">
+              <button onclick="createChannel()" class="btn btn-primary btn-sm">Create & Publish</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Suricata Rules Management -->
+      <div id="paneRules" style="display: none;">
+        <!-- Add Suricata Rule Form -->
+        <div class="card-section">
+          <div class="card-title">Add Suricata Rule (Ledger Commit)</div>
+          <form onsubmit="handleRuleSubmit(event)">
+            <div class="form-row">
+              <div class="form-col">
+                <label>Signature ID (SID)</label>
+                <input type="number" id="ruleSid" required placeholder="e.g. 2100001">
+              </div>
+              <div class="form-col">
+                <label>Attack Type</label>
+                <select id="ruleAttackType" onchange="updateRulePreview()">
+                  <option value="SQL_INJECTION">SQL Injection</option>
+                  <option value="XSS">Cross-Site Scripting (XSS)</option>
+                  <option value="BRUTE_FORCE">Brute Force</option>
+                  <option value="PORT_SCAN">Port Scan</option>
+                  <option value="CUSTOM">Custom Rule</option>
+                </select>
+              </div>
+              <div class="form-col">
+                <label>Action</label>
+                <select id="ruleAction" onchange="updateRulePreview()">
+                  <option value="drop">drop</option>
+                  <option value="alert">alert</option>
+                  <option value="reject">reject</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-col">
+                <label>Protocol</label>
+                <select id="ruleProto" onchange="updateRulePreview()">
+                  <option value="tcp">tcp</option>
+                  <option value="udp">udp</option>
+                  <option value="icmp">icmp</option>
+                  <option value="ip">ip</option>
+                </select>
+              </div>
+              <div class="form-col">
+                <label>Source IP / CIDR</label>
+                <input type="text" id="ruleSrcIP" value="any" oninput="updateRulePreview()">
+              </div>
+              <div class="form-col">
+                <label>Destination Port</label>
+                <input type="text" id="ruleDstPort" value="any" oninput="updateRulePreview()">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Suricata Rule Content</label>
+              <textarea id="ruleContent" required placeholder="drop tcp any any -> any any (msg:...; sid:...;)"></textarea>
+            </div>
+
+            <div style="display: flex; gap: 8px;">
+              <button type="submit" class="btn btn-primary btn-sm">Add & Commit Rule</button>
+              <a href="/api/rules/export" target="_blank" class="btn btn-secondary btn-sm">View suricata.rules File</a>
+            </div>
+          </form>
+        </div>
+
+        <!-- Rules Table -->
+        <div class="card-section">
+          <div class="card-title">
+            <span>Active Suricata Rules in Local Database</span>
+            <button onclick="loadRules()" class="btn btn-secondary btn-sm">Reload</button>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th style="width: 12%;">SID</th>
+                <th style="width: 20%;">Attack Type</th>
+                <th>Rule Content</th>
+                <th style="width: 12%;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="rulesTableBody">
+              <tr><td colspan="4" style="text-align:center; color:#888;">No rules loaded.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 3: Live Ledger Activity -->
+      <div id="paneEvents" style="display: none;">
+        <div class="card-section">
+          <div class="card-title">
+            <span>Live Ledger Commits (Real-Time SSE Stream)</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span class="status-badge badge-online" id="sseBadge">Connected</span>
+              <button onclick="loadLedgerHistory()" class="btn btn-secondary btn-sm">Reload</button>
+            </div>
+          </div>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Event Type</th>
+                <th>TxID / Details</th>
+                <th>Source IP</th>
+                <th>Timestamp</th>
+              </tr>
+            </thead>
+            <tbody id="eventsTableBody">
+              <tr><td colspan="4" style="text-align:center; color:#888;">Listening for ledger commits...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div style="margin-top: 15px; text-align: right;">
+        <button onclick="handleLogout()" class="btn btn-secondary btn-sm">Sign Out</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentAuthTab = 'login';
+    let currentDashTab = 'status';
+    let sseSource = null;
+
+    function switchAuthTab(tab) {
+      currentAuthTab = tab;
+      document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+      document.getElementById('submitAuthBtn').textContent = tab === 'login' ? 'Sign In' : 'Register Organization';
+      const subtitle = document.getElementById('authSubtitle');
+      if (subtitle) {
+        subtitle.textContent = tab === 'login' 
+          ? 'Sign in with your organization credentials.' 
+          : 'Register this node appliance to start Hyperledger Fabric services.';
+      }
+      hideAlert();
+      const orgInput = document.getElementById('orgName');
+      if (orgInput) orgInput.focus();
+    }
+
+    function switchDashTab(tab) {
+      currentDashTab = tab;
+      document.getElementById('navStatus').classList.toggle('active', tab === 'status');
+      document.getElementById('navRules').classList.toggle('active', tab === 'rules');
+      document.getElementById('navEvents').classList.toggle('active', tab === 'events');
+
+      document.getElementById('paneStatus').style.display = tab === 'status' ? 'block' : 'none';
+      document.getElementById('paneRules').style.display = tab === 'rules' ? 'block' : 'none';
+      document.getElementById('paneEvents').style.display = tab === 'events' ? 'block' : 'none';
+
+      if (tab === 'rules') {
+        loadRules();
+        loadNextSID();
+      } else if (tab === 'status') {
+        refreshNetworks();
+      } else if (tab === 'events') {
+        loadLedgerHistory();
+      }
+    }
+
+    function showAlert(msg, isError) {
+      const box = document.getElementById('alertBox');
+      box.textContent = msg;
+      box.className = 'alert ' + (isError ? 'alert-error' : 'alert-success');
+      box.style.display = 'block';
+    }
+
+    function hideAlert() {
+      document.getElementById('alertBox').style.display = 'none';
+    }
+
+    async function checkStatus() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        
+        if (!data.registered) {
+          switchAuthTab('register');
+        }
+
+        const sessionUser = sessionStorage.getItem('krap3_user');
+        if (sessionUser || data.registered) {
+          showDashboard(sessionUser || data.orgName, data);
+        }
+      } catch (e) {
+        console.error("Status check failed", e);
+      }
+    }
+
+    async function showDashboard(orgName, statusData) {
+      document.getElementById('authView').style.display = 'none';
+      document.getElementById('dashboardView').style.display = 'block';
+      document.getElementById('mainContainer').classList.add('wide');
+
+      document.getElementById('dashOrgName').textContent = orgName || '--';
+      document.getElementById('dashApiPort').textContent = (statusData && statusData.apiPort) || '8080';
+      document.getElementById('dashUiPort').textContent = (statusData && statusData.uiPort) || '3000';
+      document.getElementById('dashDiscoveryUrl').textContent = (statusData && statusData.discoveryUrl) || 'http://localhost:8090';
+
+      const peerEl = document.getElementById('dashPeerStatus');
+      const ordererEl = document.getElementById('dashOrdererStatus');
+
+      if (statusData && statusData.peerRunning) {
+        peerEl.innerHTML = '<span class="status-badge badge-online">Running (7051)</span>';
+      } else {
+        peerEl.innerHTML = '<span class="status-badge badge-offline">Stopped</span>';
+      }
+
+      if (statusData && statusData.ordererRunning) {
+        ordererEl.innerHTML = '<span class="status-badge badge-online">Running (7050)</span>';
+      } else {
+        ordererEl.innerHTML = '<span class="status-badge badge-offline">Stopped</span>';
+      }
+
+      // Check current channel state & admin status
+      await updateChannelStateUI();
+
+      // Live background check until blockchain nodes finish booting
+      if (!statusData || !statusData.peerRunning || !statusData.ordererRunning) {
+        let attempts = 0;
+        const statusPoll = setInterval(async () => {
+          attempts++;
+          try {
+            const sRes = await fetch('/api/status');
+            const sData = await sRes.json();
+            if (sData.peerRunning) {
+              peerEl.innerHTML = '<span class="status-badge badge-online">Running (7051)</span>';
+            }
+            if (sData.ordererRunning) {
+              ordererEl.innerHTML = '<span class="status-badge badge-online">Running (7050)</span>';
+            }
+            if ((sData.peerRunning && sData.ordererRunning) || attempts >= 10) {
+              clearInterval(statusPoll);
+            }
+          } catch (e) {
+            clearInterval(statusPoll);
+          }
+        }, 1200);
+      }
+
+      initSSE();
+      refreshNetworks();
+    }
+
+    async function updateChannelStateUI() {
+      try {
+        const res = await fetch('/api/channels/current');
+        const ch = await res.json();
+        const chEl = document.getElementById('dashChannelStatus');
+        const pendingBox = document.getElementById('pendingJoinBox');
+        const adminSection = document.getElementById('adminRequestsSection');
+
+        if (ch.channelName) {
+          chEl.innerHTML = `<span class="status-badge badge-channel">${escapeHtml(ch.channelName)} (${escapeHtml(ch.state || 'MEMBER')})</span>`;
+          pendingBox.style.display = 'none';
+        } else if (ch.pendingChannel || ch.state === 'JOIN_REQUEST_PENDING') {
+          chEl.innerHTML = `<span class="status-badge badge-pending">Pending: ${escapeHtml(ch.pendingChannel || 'Channel')}</span>`;
+          pendingBox.style.display = 'block';
+          document.getElementById('pendingJoinMsg').textContent = `Join request pending for channel '${ch.pendingChannel || ''}'. Awaiting unanimous consensus from channel admins.`;
+        } else {
+          chEl.innerHTML = '<span class="status-badge badge-offline">None</span>';
+          pendingBox.style.display = 'none';
+        }
+
+        if (ch.isAdmin) {
+          adminSection.style.display = 'block';
+          loadAdminRequests();
+        } else {
+          adminSection.style.display = 'none';
+        }
+      } catch (e) {
+        console.error("Failed to load channel state", e);
+      }
+    }
+
+    async function checkJoinStatus() {
+      try {
+        const res = await fetch('/api/channels/join-status');
+        const data = await res.json();
+        if (data.status === 'APPROVED') {
+          showAlert("🎉 Consensus approved! You are now an active admin of channel '" + (data.channelName || '') + "'.", false);
+          await updateChannelStateUI();
+          await refreshNetworks();
+        } else if (data.status === 'PENDING') {
+          showAlert(`Consensus pending: ${data.currentApprovals || 0}/${data.requiredApprovals || 1} admin approval(s) received.`, false);
+        } else if (data.status === 'REJECTED') {
+          showAlert("❌ Channel join request was rejected by admins.", true);
+          await updateChannelStateUI();
+        } else {
+          showAlert("Status: " + (data.status || 'No pending request'), false);
+        }
+      } catch (e) {
+        showAlert("Error checking join status: " + e.message, true);
+      }
+    }
+
+    async function loadAdminRequests() {
+      const tbody = document.getElementById('adminRequestsTableBody');
+      try {
+        const res = await fetch('/api/channels/admin/requests');
+        const list = await res.json();
+
+        if (!list || list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888;">No pending join requests.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        list.forEach(req => {
+          const tr = document.createElement('tr');
+          const isPending = req.status === 'PENDING';
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(req.requesterOrg)}</strong><br><span style="font-size:10px; color:#666;">${escapeHtml(req.requesterNodeId || '')}</span></td>
+            <td><span class="code-text">${escapeHtml(req.channelName)}</span></td>
+            <td><code style="font-size:11px;">${escapeHtml(req.requesterEndpoint || '-')}</code></td>
+            <td><span class="status-badge ${isPending ? 'badge-pending' : 'badge-online'}">${req.currentApprovals || 0}/${req.requiredApprovals || 1} Approved</span></td>
+            <td>
+              ${isPending ? `
+                <button onclick="voteJoin('${escapeHtml(req.requestId)}', 'APPROVE')" class="btn btn-primary btn-sm" style="margin-right:4px;">Approve</button>
+                <button onclick="voteJoin('${escapeHtml(req.requestId)}', 'REJECT')" class="btn btn-danger btn-sm">Reject</button>
+              ` : `<span class="status-badge badge-online">${escapeHtml(req.status)}</span>`}
+            </td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#999;">Could not load join requests.</td></tr>';
+      }
+    }
+
+    async function voteJoin(requestId, action) {
+      if (!confirm(`Are you sure you want to ${action} this join request?`)) return;
+      try {
+        const res = await fetch('/api/channels/admin/vote', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ requestId, action })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAlert(`Vote recorded: ${action}. Consensus status: ${data.status || 'Updated'} (${data.currentApprovals || 0}/${data.required || 1} approvals)`, false);
+          loadAdminRequests();
+          refreshNetworks();
+        } else {
+          showAlert(data.error || "Failed to record vote", true);
+        }
+      } catch (e) {
+        showAlert("Error voting: " + e.message, true);
+      }
+    }
+
+    function handleLogout() {
+      sessionStorage.removeItem('krap3_user');
+      if (sseSource) sseSource.close();
+      document.getElementById('dashboardView').style.display = 'none';
+      document.getElementById('authView').style.display = 'block';
+      document.getElementById('mainContainer').classList.remove('wide');
+      switchAuthTab('login');
+      hideAlert();
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      hideAlert();
+
+      const orgName = document.getElementById('orgName').value.trim();
+      const password = document.getElementById('password').value;
+      const btn = document.getElementById('submitAuthBtn');
+
+      if (!orgName || !password) {
+        showAlert("Please fill in all fields.", true);
+        return;
+      }
+
+      btn.disabled = true;
+      const origText = btn.textContent;
+      btn.textContent = currentAuthTab === 'login' ? 'Signing in...' : 'Registering & starting nodes...';
+      const endpoint = currentAuthTab === 'login' ? '/api/login' : '/api/register';
+
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orgName, password })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          sessionStorage.setItem('krap3_user', orgName);
+          showAlert(data.message || "Success! Starting services...", false);
+          setTimeout(async () => {
+            const statusRes = await fetch('/api/status');
+            const statusData = await statusRes.json();
+            showDashboard(orgName, statusData);
+          }, 500);
+        } else {
+          showAlert(data.error || "An error occurred", true);
+        }
+      } catch (err) {
+        showAlert("Connection error: " + err.message, true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origText;
+      }
+    }
+
+    // --- Channel & Discovery Operations ---
+
+    async function refreshNetworks() {
+      const tbody = document.getElementById('networksTableBody');
+      try {
+        const [netRes, curRes] = await Promise.all([
+          fetch('/api/discovery/networks'),
+          fetch('/api/channels/current')
+        ]);
+        const list = await netRes.json();
+        const cur = await curRes.json();
+
+        if (!list || list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#888;">No active networks registered on discovery server.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        list.forEach(net => {
+          const tr = document.createElement('tr');
+          const isCurrent = cur && cur.channelName && cur.channelName.toLowerCase() === net.channelName.toLowerCase();
+          const isPending = cur && cur.pendingChannel && cur.pendingChannel.toLowerCase() === net.channelName.toLowerCase();
+
+          let actionHtml = '';
+          if (isCurrent) {
+            const role = (cur.isAdmin || cur.state === 'CHANNEL_ADMIN' || cur.state === 'CHANNEL_CREATOR') ? 'Admin' : 'Member';
+            actionHtml = `<span class="status-badge badge-online">Joined (${role})</span>`;
+          } else if (isPending) {
+            actionHtml = `<span class="status-badge badge-pending">Pending Consensus</span>`;
+          } else {
+            actionHtml = `<button onclick="joinChannel('${escapeHtml(net.channelName)}', '${escapeHtml(net.preferredGateway || net.bootstrapNode || '')}')" class="btn btn-primary btn-sm">Request Join (Consensus)</button>`;
+          }
+
+          tr.innerHTML = `
+            <td><strong>${escapeHtml(net.channelName)}</strong></td>
+            <td>${escapeHtml(net.bootstrapOrg || 'Unknown')}</td>
+            <td><span class="status-badge badge-online">${net.memberCount || 0} node(s)</span></td>
+            <td>${actionHtml}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">Could not connect to Discovery Server.</td></tr>';
+      }
+    }
+
+    async function createChannel() {
+      const input = document.getElementById('newChannelInput');
+      const name = input.value.trim();
+      if (!name) {
+        alert("Please enter a channel name.");
+        return;
+      }
+      try {
+        const res = await fetch('/api/channels/create', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channelName: name })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAlert(data.message, false);
+          input.value = '';
+          const sRes = await fetch('/api/status');
+          const sData = await sRes.json();
+          showDashboard(sessionStorage.getItem('krap3_user'), sData);
+          refreshNetworks();
+        } else {
+          showAlert(data.error || "Failed to create channel", true);
+        }
+      } catch (e) {
+        showAlert("Error: " + e.message, true);
+      }
+    }
+
+    async function joinChannel(chName, gateway) {
+      if (!confirm(`Submit consensus join request for channel '${chName}'? All channel admins must approve.`)) return;
+      try {
+        const res = await fetch('/api/channels/join', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ channelName: chName, targetGateway: gateway })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAlert(data.message, false);
+          const sRes = await fetch('/api/status');
+          const sData = await sRes.json();
+          showDashboard(sessionStorage.getItem('krap3_user'), sData);
+        } else {
+          showAlert(data.error || "Failed to join channel", true);
+        }
+      } catch (e) {
+        showAlert("Error: " + e.message, true);
+      }
+    }
+
+    // --- Suricata Rules Management ---
+
+    async function loadNextSID() {
+      try {
+        const res = await fetch('/api/rules/next-sid');
+        const data = await res.json();
+        if (data && data.nextSid) {
+          document.getElementById('ruleSid').value = data.nextSid;
+          updateRulePreview();
+        }
+      } catch (e) {}
+    }
+
+    function updateRulePreview() {
+      const action = document.getElementById('ruleAction').value;
+      const proto = document.getElementById('ruleProto').value;
+      const srcIP = document.getElementById('ruleSrcIP').value.trim() || 'any';
+      const dstPort = document.getElementById('ruleDstPort').value.trim() || 'any';
+      const attack = document.getElementById('ruleAttackType').value;
+      const sid = document.getElementById('ruleSid').value || 2100001;
+
+      const ruleText = `${action} ${proto} ${srcIP} any -> any ${dstPort} (msg:"${attack} Attempt Blocked"; sid:${sid}; rev:1;)`;
+      document.getElementById('ruleContent').value = ruleText;
+    }
+
+    async function handleRuleSubmit(e) {
+      e.preventDefault();
+      const sid = parseInt(document.getElementById('ruleSid').value);
+      const attackType = document.getElementById('ruleAttackType').value;
+      const ruleContent = document.getElementById('ruleContent').value.trim();
+
+      if (!sid || !ruleContent) {
+        alert("Please fill in SID and Rule Content.");
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/rules', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sid, ruleContent, attackType, severity: 1, ruleStatus: 'ACTIVE' })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showAlert("Rule SID " + sid + " saved and committed to ledger!", false);
+          loadRules();
+          loadNextSID();
+        } else {
+          showAlert(data.error || "Failed to save rule", true);
+        }
+      } catch (err) {
+        showAlert("Error: " + err.message, true);
+      }
+    }
+
+    async function loadRules() {
+      const tbody = document.getElementById('rulesTableBody');
+      try {
+        const res = await fetch('/api/rules');
+        const rules = await res.json();
+
+        if (!rules || rules.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#888;">No rules recorded in database yet.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = '';
+        rules.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td><strong>${r.sid}</strong></td>
+            <td><span class="code-text">${escapeHtml(r.attackType || 'CUSTOM')}</span></td>
+            <td><code style="font-size:11px; word-break:break-all;">${escapeHtml(r.ruleContent)}</code></td>
+            <td><span class="status-badge badge-online">${r.ruleStatus}</span></td>
+          `;
+          tbody.appendChild(tr);
+        });
+      } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:#999;">Error loading rules.</td></tr>';
+      }
+    }
+
+    // --- Live Ledger Events (SSE) ---
+
+    function initSSE() {
+      if (sseSource) return;
+      const badge = document.getElementById('sseBadge');
+
+      try {
+        sseSource = new EventSource('/api/ledger/events');
+
+        sseSource.addEventListener('connected', () => {
+          if (badge) badge.className = 'status-badge badge-online';
+          loadLedgerHistory();
+        });
+
+        sseSource.addEventListener('RULE_UPDATE', (e) => {
+          const event = JSON.parse(e.data);
+          appendLedgerEvent("RULE_UPDATE", event);
+          loadRules();
+          showAlert("⚡ Ledger Block Committed: Suricata Rule SID " + (event.payload.sid || "") + " updated!", false);
+        });
+
+        sseSource.addEventListener('SECURITY_EVENT', (e) => {
+          const event = JSON.parse(e.data);
+          appendLedgerEvent("SECURITY_EVENT", event);
+        });
+
+        sseSource.addEventListener('CHANNEL_UPDATE', (e) => {
+          const event = JSON.parse(e.data);
+          appendLedgerEvent("CHANNEL_UPDATE", event);
+          refreshNetworks();
+          updateChannelStateUI();
+        });
+
+        sseSource.onerror = () => {
+          if (badge) badge.className = 'status-badge badge-offline';
+        };
+      } catch (e) {
+        console.error("SSE not supported or failed", e);
+      }
+    }
+
+    async function loadLedgerHistory() {
+      try {
+        const res = await fetch('/api/ledger/history');
+        const list = await res.json();
+        if (list && list.length > 0) {
+          const tbody = document.getElementById('eventsTableBody');
+          tbody.innerHTML = '';
+          list.forEach(event => {
+            appendLedgerEvent(event.eventType || "LEDGER_EVENT", event);
+          });
+        }
+      } catch (e) {
+        console.error("Failed to load ledger history", e);
+      }
+    }
+
+    function appendLedgerEvent(type, event) {
+      const tbody = document.getElementById('eventsTableBody');
+      if (tbody.children.length === 1 && tbody.children[0].innerText.includes('Listening')) {
+        tbody.innerHTML = '';
+      }
+
+      let details = event.txId || 'N/A';
+      let srcIP = '-';
+      if (event.payload) {
+        if (event.payload.network) srcIP = event.payload.network.source_ip || '-';
+        if (event.payload.ruleContent) details = event.payload.ruleContent;
+        if (event.payload.channelName) details = "Channel: " + event.payload.channelName + " (" + (event.payload.action||'') + ")";
+      }
+
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td><span class="status-badge badge-channel">${type}</span></td>
+        <td><span class="code-text" style="font-size:11px;">${escapeHtml(details)}</span></td>
+        <td>${escapeHtml(srcIP)}</td>
+        <td style="color:#666; font-size:11px;">${new Date().toLocaleTimeString()}</td>
+      `;
+      tbody.insertBefore(tr, tbody.firstChild);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    checkStatus();
+  </script>
+
+</body>
+</html>

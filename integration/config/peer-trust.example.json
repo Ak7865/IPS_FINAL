@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "peers": [
+    {
+      "peer_id": "node-a",
+      "org_id": "org-node-a",
+      "key_id": "node-a-ed25519-2026",
+      "endpoint": "http://node-a:8091/peer/v1/rule-updates",
+      "ed25519_public_key": "node-a-ed25519-public.pem",
+      "transport_hmac_key": "node-a-transport.key"
+    }
+  ]
+}

@@ -1,0 +1,72 @@
+networks:
+  krap-net:
+    name: krap-net
+    driver: bridge
+
+services:
+  # ---------------------------------------------------------------------------
+  # 1. Network Discovery Registry (Consensus & Topology Hub)
+  # ---------------------------------------------------------------------------
+  discovery:
+    build:
+      context: ./discovery
+      dockerfile: Dockerfile
+    container_name: discovery
+    hostname: discovery
+    ports:
+      - "8090:8090"
+    environment:
+      - PORT=8090
+    networks:
+      - krap-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 2. Organization 1 Node Appliance (Founder / Admin)
+  # ---------------------------------------------------------------------------
+  krap3-org1:
+    build:
+      context: ./krap3
+      dockerfile: Dockerfile
+    container_name: krap3-org1
+    hostname: krap3-org1
+    environment:
+      - ORG_NAME=Org1
+      - DISCOVERY_URL=http://discovery:8090
+      - API_PORT=8080
+      - UI_PORT=3000
+    ports:
+      - "3001:3000"   # Org1 Web Portal
+      - "8081:8080"   # Org1 REST API
+      - "7051:7051"   # Fabric Peer
+      - "7050:7050"   # Fabric Orderer
+    depends_on:
+      - discovery
+    networks:
+      - krap-net
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 3. Organization 2 Node Appliance (Consortium Member)
+  # ---------------------------------------------------------------------------
+  krap3-org2:
+    build:
+      context: ./krap3
+      dockerfile: Dockerfile
+    container_name: krap3-org2
+    hostname: krap3-org2
+    environment:
+      - ORG_NAME=Org2
+      - DISCOVERY_URL=http://discovery:8090
+      - API_PORT=8080
+      - UI_PORT=3000
+    ports:
+      - "3002:3000"   # Org2 Web Portal
+      - "8082:8080"   # Org2 REST API
+      - "8051:7051"   # Fabric Peer (host mapped)
+      - "8050:7050"   # Fabric Orderer (host mapped)
+    depends_on:
+      - discovery
+    networks:
+      - krap-net
+    restart: unless-stopped

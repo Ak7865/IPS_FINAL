@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "host_bind_address": "127.0.0.1",
+  "shared_services": {
+    "discovery": {
+      "host_port": null,
+      "container_port": 8090
+    },
+    "auth_registry": {
+      "host_port": null,
+      "container_port": 8095
+    }
+  },
+  "node_internal_ports": {
+    "legacy_ui": 3000,
+    "unified_ui": 3001,
+    "api_gateway": 8080,
+    "raw_krap3_api": 8081,
+    "suricata_collector": 8091,
+    "flow_scorer": 8092,
+    "fabric_orderer": 7050,
+    "fabric_peer": 7051,
+    "fabric_chaincode": 7052,
+    "fabric_operations": 9444
+  },
+  "current_nodes": {
+    "node-a": {
+      "ui_host_port": 13001,
+      "api_host_port": 18081,
+      "collector_host_port": 18083
+    },
+    "node-b": {
+      "ui_host_port": 13002,
+      "api_host_port": 18082,
+      "collector_host_port": 18084
+    }
+  },
+  "legacy_central_ml": {
+    "host_port": 8765,
+    "compose_service": false
+  },
+  "fabric_host_publishing": false,
+  "discovery_host_publishing": false,
+  "auth_registry_host_publishing": false,
+  "dedicated_test_service": null
+}

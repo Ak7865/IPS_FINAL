@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+set -eu
+
+metadata_dir="$2"
+metadata="$metadata_dir/metadata.json"
+[ -f "$metadata" ] || exit 1
+exec python3 -c 'import json,sys; data=json.load(open(sys.argv[1], encoding="utf-8")); sys.exit(0 if isinstance(data,dict) and data.get("type")=="ccaas" else 1)' "$metadata"

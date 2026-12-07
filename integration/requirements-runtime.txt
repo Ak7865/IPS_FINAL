@@ -1,0 +1,6 @@
+joblib
+numpy
+pandas
+xgboost-cpu==3.4.1
+scikit-learn
+requests

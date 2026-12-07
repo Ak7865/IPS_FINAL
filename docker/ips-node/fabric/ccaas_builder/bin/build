@@ -1,0 +1,8 @@
+#!/usr/bin/env sh
+set -eu
+
+source_dir="$1"
+build_output="$3"
+mkdir -p "$build_output"
+[ -s "$source_dir/connection.json" ] || { echo "connection.json missing from chaincode package" >&2; exit 1; }
+cp "$source_dir/connection.json" "$build_output/connection.json"

@@ -1,0 +1,291 @@
+package main
+
+import (
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	_ "github.com/mattn/go-sqlite3"
+)
+
+type RuleRecord struct {
+	ID            int    `json:"id"`
+	SID           int    `json:"sid"`
+	RuleContent   string `json:"ruleContent"`
+	RuleCreator   string `json:"ruleCreator"`
+	RuleStatus    string `json:"ruleStatus"`
+	AttackType    string `json:"attackType"`
+	Severity      int    `json:"severity"`
+	SourceEventID string `json:"sourceEventId"`
+	CreatedAt     string `json:"createdAt"`
+	UpdatedAt     string `json:"updatedAt"`
+}
+
+type EventSummary struct {
+	ID              int    `json:"id"`
+	EventID         string `json:"eventId"`
+	EventType       string `json:"eventType"`
+	Timestamp       string `json:"timestamp"`
+	OrgName         string `json:"orgName"`
+	DetectionSource string `json:"detectionSource"`
+	AttackType      string `json:"attackType"`
+	SourceIP        string `json:"sourceIp"`
+	DestinationIP   string `json:"destinationIp"`
+	Protocol        string `json:"protocol"`
+	BlockchainTxID  string `json:"blockchainTxId"`
+	CreatedAt       string `json:"createdAt"`
+}
+
+func initDB(dbPath string) (*sql.DB, error) {
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0755); err != nil {
+		return nil, err
+	}
+	db, err := sql.Open("sqlite3", dbPath)
+	if err != nil {
+		return nil, err
+	}
+
+	queries := []string{
+		`CREATE TABLE IF NOT EXISTS organizations (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			org_name TEXT UNIQUE NOT NULL,
+			password_hash TEXT NOT NULL,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE TABLE IF NOT EXISTS rules (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			sid INTEGER UNIQUE NOT NULL,
+			rule_content TEXT NOT NULL,
+			rule_creator TEXT DEFAULT 'SYSTEM',
+			rule_status TEXT DEFAULT 'ACTIVE',
+			attack_type TEXT,
+			severity INTEGER DEFAULT 1,
+			source_event_id TEXT,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+			updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE TABLE IF NOT EXISTS security_events (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			event_id TEXT UNIQUE NOT NULL,
+			event_type TEXT NOT NULL,
+			timestamp TEXT,
+			organisation_id TEXT,
+			organisation_name TEXT,
+			node_id TEXT,
+			attack_detected BOOLEAN,
+			attack_type TEXT,
+			detection_source TEXT,
+			signature_id INTEGER,
+			signature TEXT,
+			severity INTEGER,
+			source_ip TEXT,
+			source_port INTEGER,
+			destination_ip TEXT,
+			destination_port INTEGER,
+			protocol TEXT,
+			recommended_action TEXT,
+			actual_block_status TEXT,
+			blockchain_tx_id TEXT,
+			raw_json TEXT NOT NULL,
+			created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE TABLE IF NOT EXISTS sessions (
+		        token_hash TEXT PRIMARY KEY,
+		        org_name TEXT NOT NULL,
+		        expires_at DATETIME NOT NULL,
+		        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+		);`,
+		`CREATE TABLE IF NOT EXISTS node_state (
+			key TEXT PRIMARY KEY,
+			value TEXT
+		);`,
+	}
+
+	for _, q := range queries {
+		if _, err := db.Exec(q); err != nil {
+			db.Close()
+			return nil, err
+		}
+	}
+	if err := authSchema(db); err != nil {
+		db.Close()
+		return nil, err
+	}
+
+	return db, nil
+}
+
+func hashPassword(p string) string {
+	h := sha256.Sum256([]byte(p))
+	return hex.EncodeToString(h[:])
+}
+
+func getFirstOrg(db *sql.DB) (*OrgRecord, error) {
+	row := db.QueryRow("SELECT id, org_name, created_at FROM organizations ORDER BY id ASC LIMIT 1")
+	var org OrgRecord
+	err := row.Scan(&org.ID, &org.OrgName, &org.CreatedAt)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return &org, nil
+}
+
+func upsertRule(db *sql.DB, sid int, content, creator, status, attackType string, severity int, eventID string) error {
+	query := `
+	INSERT INTO rules (sid, rule_content, rule_creator, rule_status, attack_type, severity, source_event_id, updated_at)
+	VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+	ON CONFLICT(sid) DO UPDATE SET
+		rule_content = excluded.rule_content,
+		rule_creator = excluded.rule_creator,
+		rule_status = excluded.rule_status,
+		attack_type = excluded.attack_type,
+		severity = excluded.severity,
+		source_event_id = excluded.source_event_id,
+		updated_at = CURRENT_TIMESTAMP;
+	`
+	_, err := db.Exec(query, sid, content, creator, status, attackType, severity, eventID)
+	return err
+}
+
+func syncSuricataRules(db *sql.DB, rulesPath string) error {
+	if rulesPath == "" {
+		return nil
+	}
+	if err := os.MkdirAll(filepath.Dir(rulesPath), 0755); err != nil {
+		return err
+	}
+
+	rows, err := db.Query("SELECT sid, rule_content FROM rules WHERE rule_status = 'ACTIVE' ORDER BY sid ASC")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	var sb strings.Builder
+	sb.WriteString("# =========================================================================\n")
+	sb.WriteString("# Suricata Rule Set - Auto-Generated by KRAP3 Node Appliance\n")
+	sb.WriteString(fmt.Sprintf("# Last Synchronized: %s\n", time.Now().UTC().Format(time.RFC3339)))
+	sb.WriteString("# =========================================================================\n\n")
+
+	count := 0
+	for rows.Next() {
+		var sid int
+		var content string
+		if err := rows.Scan(&sid, &content); err == nil {
+			content = strings.TrimSpace(content)
+			if content != "" {
+				sb.WriteString(content + "\n")
+				count++
+			}
+		}
+	}
+
+	return os.WriteFile(rulesPath, []byte(sb.String()), 0644)
+}
+
+func saveSecurityEvent(db *sql.DB, evt *SecurityEvent, rawJSON string, txID string) error {
+	query := `
+	INSERT INTO security_events (
+		event_id, event_type, timestamp, organisation_id, organisation_name, node_id,
+		attack_detected, attack_type, detection_source, signature_id, signature, severity,
+		source_ip, source_port, destination_ip, destination_port, protocol,
+		recommended_action, actual_block_status, blockchain_tx_id, raw_json
+	) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+	`
+	_, err := db.Exec(query,
+		evt.EventID,
+		evt.EventType,
+		evt.Timestamp,
+		evt.Organisation.OrganisationID,
+		evt.Organisation.OrganisationName,
+		evt.Organisation.NodeID,
+		evt.Detection.AttackDetected,
+		evt.Detection.AttackType,
+		evt.Detection.DetectionSource,
+		evt.Detection.Suricata.SignatureID,
+		evt.Detection.Suricata.Signature,
+		evt.Detection.Suricata.Severity,
+		evt.Network.SourceIP,
+		evt.Network.SourcePort,
+		evt.Network.DestinationIP,
+		evt.Network.DestinationPort,
+		evt.Network.Protocol,
+		evt.Response.RecommendedAction,
+		evt.Response.ActualBlockStatus,
+		txID,
+		rawJSON,
+	)
+	return err
+}
+
+func getAllRules(db *sql.DB) ([]RuleRecord, error) {
+	rows, err := db.Query("SELECT id, sid, rule_content, rule_creator, rule_status, attack_type, severity, source_event_id, created_at, updated_at FROM rules ORDER BY sid ASC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var rules []RuleRecord
+	for rows.Next() {
+		var r RuleRecord
+		if err := rows.Scan(&r.ID, &r.SID, &r.RuleContent, &r.RuleCreator, &r.RuleStatus, &r.AttackType, &r.Severity, &r.SourceEventID, &r.CreatedAt, &r.UpdatedAt); err == nil {
+			rules = append(rules, r)
+		}
+	}
+	return rules, nil
+}
+
+func getAllEvents(db *sql.DB, limit int) ([]EventSummary, error) {
+	if limit <= 0 {
+		limit = 100
+	}
+	rows, err := db.Query("SELECT id, event_id, event_type, timestamp, organisation_name, COALESCE(detection_source, ''), attack_type, source_ip, destination_ip, protocol, blockchain_tx_id, created_at FROM security_events ORDER BY id DESC LIMIT ?", limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var events []EventSummary
+	for rows.Next() {
+		var e EventSummary
+		if err := rows.Scan(&e.ID, &e.EventID, &e.EventType, &e.Timestamp, &e.OrgName, &e.DetectionSource, &e.AttackType, &e.SourceIP, &e.DestinationIP, &e.Protocol, &e.BlockchainTxID, &e.CreatedAt); err == nil {
+			events = append(events, e)
+		}
+	}
+	return events, nil
+}
+
+func setNodeState(db *sql.DB, key, val string) error {
+	query := `INSERT INTO node_state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;`
+	_, err := db.Exec(query, key, val)
+	return err
+}
+
+func getNodeState(db *sql.DB, key string) string {
+	var val string
+	_ = db.QueryRow("SELECT value FROM node_state WHERE key = ?", key).Scan(&val)
+	return val
+}
+
+func deleteNodeState(db *sql.DB, key string) error {
+	_, err := db.Exec("DELETE FROM node_state WHERE key = ?", key)
+	return err
+}
+
+func getNextRuleSID(db *sql.DB) int {
+	var maxSID sql.NullInt64
+	_ = db.QueryRow("SELECT MAX(sid) FROM rules").Scan(&maxSID)
+	if maxSID.Valid && maxSID.Int64 >= 2100000 {
+		return int(maxSID.Int64) + 1
+	}
+	return 2100001
+}
+

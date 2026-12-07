@@ -1,0 +1,83 @@
+{
+  "version": "1.0.0",
+  "app_name": "IPS Attack Simulator",
+  "allowed_targets": [
+    "127.0.0.1/32",
+    "172.16.0.0/12",
+    "192.168.0.0/16",
+    "10.0.0.0/8"
+  ],
+  "allowed_ports": [18091, 18092, 18093, 18094, 18095, 18096, 8095, 28085],
+  "victim_nodes": [
+    {"label": "node-a (127.0.0.1:18091)", "ip": "127.0.0.1", "port": 18091},
+    {"label": "node-b (127.0.0.1:18092)", "ip": "127.0.0.1", "port": 18092},
+    {"label": "node-c (127.0.0.1:18093)", "ip": "127.0.0.1", "port": 18093}
+  ],
+  "default_target_ip": "127.0.0.1",
+  "default_target_port": 18091,
+  "max_duration_seconds": 120,
+  "max_rate_per_second": 15,
+  "max_concurrent_connections": 1,
+  "modes": {
+    "normal": {
+      "paths": ["/api/Challenges", "/", "/api/Products", "/api/Users"],
+      "default_rate": 1.0,
+      "default_duration": 30
+    },
+    "sqli": {
+      "endpoint": "/api/Challenges",
+      "auth_endpoint": "/rest/user/login",
+      "payloads": [
+        "' OR '1'='1",
+        "' OR 1=1 --",
+        "' UNION SELECT NULL--",
+        "admin'--",
+        "' OR 'x'='x",
+        "1' AND SLEEP(0)--"
+      ],
+      "default_rate": 0.5,
+      "default_duration": 30
+    },
+    "bruteforce": {
+      "login_endpoint": "/rest/user/login",
+      "username": "admin@juice-sh.op",
+      "passwords": [
+        "admin",
+        "password",
+        "123456",
+        "letmein",
+        "admin123",
+        "Password1",
+        "qwerty",
+        "test123",
+        "welcome1",
+        "changeme",
+        "root123",
+        "passw0rd",
+        "12345678",
+        "monkey",
+        "dragon",
+        "baseball",
+        "football",
+        "master",
+        "shadow",
+        "superman"
+      ],
+      "max_attempts": 20,
+      "delay_between_attempts": 1.0,
+      "default_duration": 60
+    },
+    "dos": {
+      "endpoint": "/api/Challenges",
+      "default_rate": 10.0,
+      "max_rate": 15.0,
+      "max_workers": 1,
+      "default_duration": 30
+    },
+    "ml_anomaly": {
+      "endpoint": "/api/BulkExport",
+      "default_rate": 1.0,
+      "default_duration": 8
+    }
+  }
+}

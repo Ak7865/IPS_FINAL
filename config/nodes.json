@@ -1,0 +1,56 @@
+{
+    "schema_version":  1,
+    "compose_project":  "ips-final",
+    "base_compose_file":  "compose.ips-nodes.yml",
+    "generated_compose_file":  "config/ips-nodes.generated.yml",
+    "host_bind_address":  "127.0.0.1",
+    "channel_admins":  [
+                           "NodeA"
+                       ],
+    "default_nodes":  [
+                          {
+                              "node_id":  "node-a",
+                              "org_id":  "org-node-a",
+                              "org_name":  "NodeA",
+                              "role":  "ips",
+                              "ui_host_port":  13001,
+                              "api_host_port":  18081,
+                              "collector_host_port":  18083,
+                              "victim_host_port":  18091
+                          },
+                          {
+                              "node_id":  "node-b",
+                              "org_id":  "org-node-b",
+                              "org_name":  "NodeB",
+                              "role":  "ips",
+                              "ui_host_port":  13002,
+                              "api_host_port":  18082,
+                              "collector_host_port":  18084,
+                              "victim_host_port":  18092
+                          }
+                      ],
+    "additional_nodes":  [
+                             {
+                                 "node_id":  "node-c",
+                                 "org_id":  "org-node-c",
+                                 "org_name":  "NodeC",
+                                 "role":  "ips",
+                                 "ui_host_port":  13003,
+                                 "api_host_port":  18085,
+                                 "collector_host_port":  18086,
+                                 "victim_host_port":  18093
+                             }
+                         ],
+    "additional_node_port_starts":  {
+                                        "ui":  13003,
+                                        "api":  18085,
+                                        "collector":  18086,
+                                        "victim":  18093
+                                    },
+    "configured_nodes":  [
+                             "node-a",
+                             "node-b",
+                             "node-c"
+                         ],
+    "node_roles":  "Dynamic per node (ips, victim, attacker, observer); any node can act as attacker, victim, or observer"
+}

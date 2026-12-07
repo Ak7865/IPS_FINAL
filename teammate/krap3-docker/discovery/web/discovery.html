@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fabric Network Discovery Registry</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #f0f2f5;
+      color: #333333;
+      padding: 30px 15px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      background: #ffffff;
+      border: 1px solid #dcdcdc;
+      border-radius: 6px;
+      padding: 24px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .header {
+      margin-bottom: 20px;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .header h1 {
+      font-size: 20px;
+      font-weight: 600;
+      color: #111111;
+    }
+    .header p {
+      font-size: 13px;
+      color: #666666;
+      margin-top: 4px;
+    }
+    .stats-row {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      flex: 1;
+      min-width: 180px;
+      background: #fafafa;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    .stat-card .label {
+      font-size: 11px;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: #666666;
+      letter-spacing: 0.5px;
+    }
+    .stat-card .value {
+      font-size: 20px;
+      font-weight: 700;
+      color: #111111;
+      margin-top: 4px;
+    }
+    .stat-card .value.highlight {
+      color: #03543f;
+    }
+    .card-section {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 6px;
+      padding: 16px;
+      margin-bottom: 20px;
+    }
+    .card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: #111111;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .data-table th, .data-table td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid #eee;
+    }
+    .data-table th {
+      background: #f9fafb;
+      font-weight: 600;
+      color: #4b5563;
+      border-bottom: 2px solid #e5e7eb;
+    }
+    .data-table tbody tr:hover {
+      background-color: #f9fafb;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-online {
+      background: #def7ec;
+      color: #03543f;
+      border: 1px solid #bcf0da;
+    }
+    .badge-offline {
+      background: #fdf2f2;
+      color: #9b1c1c;
+      border: 1px solid #f8b4b4;
+    }
+    .badge-channel {
+      background: #e1effe;
+      color: #1e429f;
+      border: 1px solid #b3c5ff;
+    }
+    .code-text {
+      font-family: monospace;
+      font-size: 12px;
+      background: #f4f6f8;
+      padding: 2px 4px;
+      border-radius: 3px;
+    }
+    .btn {
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-block;
+      text-decoration: none;
+    }
+    .btn-secondary {
+      background: #f4f6f8;
+      border-color: #cccccc;
+      color: #444444;
+    }
+    .btn-secondary:hover {
+      background: #e5e7eb;
+    }
+    .btn-sm {
+      padding: 3px 8px;
+      font-size: 12px;
+    }
+    .footer {
+      margin-top: 20px;
+      padding-top: 12px;
+      border-top: 1px solid #eee;
+      text-align: center;
+      font-size: 12px;
+      color: #888888;
+    }
+    a {
+      color: #0066cc;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <h1>Fabric Network Discovery Registry</h1>
+        <p>Decentralized Channel & Active Node Directory</p>
+      </div>
+      <div>
+        <button onclick="refreshData()" class="btn btn-secondary btn-sm" id="refreshBtn">Refresh</button>
+      </div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="label">Active Channels</div>
+        <div class="value" id="metricNetworks">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Online Nodes</div>
+        <div class="value highlight" id="metricNodes">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Total Registered</div>
+        <div class="value" id="metricTotalNodes">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Governance Mode</div>
+        <div class="value" style="font-size: 14px; font-weight: 600; color: #6b21a8; margin-top: 8px;">Unanimous Consensus</div>
+      </div>
+    </div>
+
+    <!-- Section 1: Discovered Networks & Channels -->
+    <div class="card-section">
+      <div class="card-title">
+        <span>Available Networks & Channels</span>
+      </div>
+      <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Consortium channels open for peer admission requests.</p>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 25%;">Channel Name</th>
+            <th style="width: 20%;">Bootstrap Org</th>
+            <th style="width: 15%;">Active Nodes</th>
+            <th>Gateway Endpoint</th>
+            <th style="width: 15%;">Portal Link</th>
+          </tr>
+        </thead>
+        <tbody id="networksTableBody">
+          <tr><td colspan="5" style="text-align:center; color:#888;">Scanning for available channels...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 2: Connected Node Topology -->
+    <div class="card-section">
+      <div class="card-title">
+        <span>Discovered Peer & Orderer Nodes</span>
+      </div>
+      <p style="font-size: 12px; color: #666; margin-bottom: 10px;">Real-time heartbeat and connectivity registry of all appliance containers.</p>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="width: 10%;">Status</th>
+            <th>Node ID</th>
+            <th>Organization</th>
+            <th>MSP ID</th>
+            <th>Channel</th>
+            <th>Peer / Orderer</th>
+            <th>Dashboard</th>
+            <th style="width: 12%;">Heartbeat</th>
+          </tr>
+        </thead>
+        <tbody id="nodesTableBody">
+          <tr><td colspan="8" style="text-align:center; color:#888;">Scanning for nodes...</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="footer">
+      Fabric Network Discovery Service &bull; Decentralized Topology Registry
+    </div>
+  </div>
+
+  <script>
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function refreshData() {
+      const btn = document.getElementById('refreshBtn');
+      if (btn) btn.textContent = 'Refreshing...';
+      try {
+        const [netRes, nodeRes] = await Promise.all([
+          fetch('/api/networks'),
+          fetch('/api/nodes')
+        ]);
+        const networks = await netRes.json();
+        const nodes = await nodeRes.json();
+        renderNetworks(networks);
+        renderNodes(nodes);
+        updateMetrics(networks, nodes);
+      } catch (err) {
+        console.error("Failed to refresh discovery data", err);
+      } finally {
+        if (btn) btn.textContent = 'Refresh';
+      }
+    }
+
+    function updateMetrics(networks, nodes) {
+      document.getElementById('metricNetworks').textContent = (networks && networks.length) || 0;
+      document.getElementById('metricTotalNodes').textContent = (nodes && nodes.length) || 0;
+      const onlineCount = (nodes || []).filter(n => n.isOnline).length;
+      document.getElementById('metricNodes').textContent = onlineCount;
+    }
+
+    function renderNetworks(networks) {
+      const tbody = document.getElementById('networksTableBody');
+      if (!networks || networks.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; color:#888;">No active networks registered yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = networks.map(net => {
+        let portalUrl = net.preferredGateway || net.bootstrapNode || '';
+        portalUrl = portalUrl.replace('krap3-org1:8080', 'localhost:3001')
+                             .replace('krap3-org2:8080', 'localhost:3002')
+                             .replace('127.0.0.1:8080', 'localhost:3001');
+        return `
+          <tr>
+            <td><strong>${escapeHtml(net.channelName)}</strong></td>
+            <td>${escapeHtml(net.bootstrapOrg || 'Consortium')}</td>
+            <td><span class="status-badge badge-channel">${net.memberCount || 0} node(s)</span></td>
+            <td><code class="code-text">${escapeHtml(net.preferredGateway || net.bootstrapNode || '-')}</code></td>
+            <td>
+              ${portalUrl ? `<a href="${portalUrl}" target="_blank">Open Portal &rarr;</a>` : '-'}
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderNodes(nodes) {
+      const tbody = document.getElementById('nodesTableBody');
+      if (!nodes || nodes.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; color:#888;">No nodes discovered yet.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = nodes.map(n => {
+        const lastSeen = n.lastHeartbeat ? Math.round((new Date() - new Date(n.lastHeartbeat)) / 1000) : null;
+        const lastSeenStr = lastSeen !== null ? (lastSeen < 5 ? 'Just now' : lastSeen + 's ago') : '--';
+        let dashUrl = n.webEndpoint || '';
+        if (n.hostPort) {
+          dashUrl = `http://localhost:${n.hostPort}`;
+        }
+        dashUrl = dashUrl.replace('krap3-org1:3000', 'localhost:3001')
+                         .replace('krap3-org2:3000', 'localhost:3002');
+
+        return `
+          <tr>
+            <td>
+              <span class="status-badge ${n.isOnline ? 'badge-online' : 'badge-offline'}">
+                ${n.isOnline ? 'ONLINE' : 'OFFLINE'}
+              </span>
+            </td>
+            <td><strong>${escapeHtml(n.nodeId)}</strong></td>
+            <td>${escapeHtml(n.orgName || '--')}</td>
+            <td><span class="code-text">${escapeHtml(n.mspId || '--')}</span></td>
+            <td>${n.channelName ? `<span class="status-badge badge-channel">${escapeHtml(n.channelName)} (${escapeHtml(n.state || 'ADMIN')})</span>` : '<span style="color:#888;">None</span>'}</td>
+            <td>
+              <div style="font-size: 11px;">
+                <div>Peer: <span class="code-text">${escapeHtml(n.peerEndpoint || '--')}</span></div>
+                <div>Orderer: <span class="code-text">${escapeHtml(n.ordererEndpoint || '--')}</span></div>
+              </div>
+            </td>
+            <td>
+              ${dashUrl ? `<a href="${dashUrl}" target="_blank">${dashUrl.replace('http://', '')}</a>` : '--'}
+            </td>
+            <td style="font-size: 11px; color: #666;">${lastSeenStr}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    refreshData();
+    setInterval(refreshData, 3000);
+  </script>
+</body>
+</html>

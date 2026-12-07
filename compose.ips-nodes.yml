@@ -1,0 +1,186 @@
+name: ips-final
+
+x-ips-node: &ips-node
+  build:
+    context: .
+    dockerfile: docker/ips-node/Dockerfile
+  image: ips-final-node:latest
+  init: true
+  restart: unless-stopped
+  stop_grace_period: 30s
+  cap_add:
+    - NET_ADMIN
+    - NET_RAW
+    - SYS_NICE
+  healthcheck:
+    test: ["CMD-SHELL", "status=$$(curl -fsS http://127.0.0.1:8081/api/status) && echo \"$$status\" | grep -q '\"registered\":true' && echo \"$$status\" | grep -q '\"ordererRunning\":true' && echo \"$$status\" | grep -q '\"peerRunning\":true' && curl -fsS http://127.0.0.1:8080/healthz >/dev/null && pgrep -x Suricata-Main >/dev/null && curl -fsS http://127.0.0.1:8091/healthz >/dev/null && curl -fsS http://127.0.0.1:3001/healthz >/dev/null && fabric=$$(curl -fsS http://127.0.0.1:8091/api/v1/fabric/status) && echo \"$$fabric\" | grep -q '\"ready\":true'"]
+    interval: 10s
+    timeout: 5s
+    retries: 12
+    start_period: 90s
+  environment: &ips-node-environment
+    TZ: UTC
+    API_PORT: "8080"
+    UI_PORT: "3000"
+    DISCOVERY_URL: http://discovery:8090
+    SURICATA_INTERFACE: ${SURICATA_INTERFACE:-eth0}
+    SURICATA_COLLECTOR_PORT: "8091"
+    IPS_LAB_VICTIM_PORT: "8095"
+  networks:
+    - ips-node-bridge
+
+services:
+  # This registry is shared infrastructure, not a permanently assigned IPS role.
+  discovery:
+    build:
+      context: ./teammate/krap3-docker/discovery
+      dockerfile: Dockerfile
+    image: ips-final-discovery:latest
+    restart: unless-stopped
+    environment:
+      PORT: "8090"
+      IPS_AUTH_NODE_TOKENS: /run/ips-auth-internal
+      DISCOVERY_NODE_ORGS: ${DISCOVERY_NODE_ORGS:-node-a=NodeA,node-b=NodeB}
+      DISCOVERY_CHANNEL_ADMINS: ${DISCOVERY_CHANNEL_ADMINS:-NodeA}
+      DISCOVERY_ADMITTED_NODES_BECOME_ADMINS: "true"
+      DISCOVERY_STATE_FILE: /var/lib/discovery/state.json
+    volumes:
+      - discovery-state:/var/lib/discovery
+      - ./secrets/ips-auth-internal:/run/ips-auth-internal:ro
+    networks:
+      - ips-node-bridge
+
+  node-a:
+    <<: *ips-node
+    depends_on:
+      discovery:
+        condition: service_healthy
+    environment:
+      <<: *ips-node-environment
+      API_PORT: "8081"
+      IPS_AUTH_GATEWAY_PORT: "8080"
+      KRAP3_API_PORT: "8081"
+      IPS_AUTH_NODE_TOKENS: /run/ips-auth-internal
+      IPS_AUTH_BOOTSTRAP_DIR: /run/ips-auth-bootstrap
+      IPS_ALLOW_BOOTSTRAP: "true"
+      IPS_ALLOW_CHANNEL_FIRST_REGISTER: "false"
+      NODE_ID: node-a
+      ORG_ID: org-node-a
+      ORG_NAME: NodeA
+      IPS_NODE_ROLE: ${NODE_A_ROLE:-ips}
+      SURICATA_RULE_LIFECYCLE_ENABLED: ${NODE_A_SURICATA_RULE_LIFECYCLE_ENABLED:-false}
+      SURICATA_RULE_APPROVAL_TOKEN: ${NODE_A_SURICATA_RULE_APPROVAL_TOKEN:-}
+      SURICATA_RULE_APPROVER: ${NODE_A_SURICATA_RULE_APPROVER:-}
+      IPS_PEER_TRUST_FILE: ${NODE_A_IPS_PEER_TRUST_FILE:-/etc/ips-node/peers/trust.json}
+      IPS_PEER_OUTBOX_ENABLED: ${NODE_A_IPS_PEER_OUTBOX_ENABLED:-false}
+      IPS_PEER_AUTO_APPLY_TRUSTED: ${NODE_A_IPS_PEER_AUTO_APPLY_TRUSTED:-false}
+      IPS_PEER_SIGNING_PUBLIC_KEY_FILE: ${NODE_A_IPS_PEER_SIGNING_PUBLIC_KEY_FILE:-}
+      IPS_PEER_SIGNING_PRIVATE_KEY_FILE: ${NODE_A_IPS_PEER_SIGNING_PRIVATE_KEY_FILE:-}
+      IPS_PEER_SIGNING_KEY_ID: ${NODE_A_IPS_PEER_SIGNING_KEY_ID:-}
+    ports:
+      - "127.0.0.1:${NODE_A_UI_PORT:-13001}:3001"
+      - "127.0.0.1:${NODE_A_API_PORT:-18081}:8080"
+      - "127.0.0.1:${NODE_A_SURICATA_API_PORT:-18083}:8091"
+      - "127.0.0.1:${NODE_A_VICTIM_PORT:-18091}:8095"
+    volumes:
+      - node-a-database:/app/database
+      - node-a-fabric-ledger:/app/blockchain/data
+      - node-a-identity:/etc/ips-node
+      - node-a-suricata-config:/var/lib/ips-node/suricata/config
+      - node-a-suricata-rules:/var/lib/ips-node/suricata/rules
+      - node-a-suricata-eve:/var/log/suricata
+      - ./secrets/ips-auth-internal/node-a.token:/run/ips-auth-internal/node-a.token:ro
+      - ./secrets/auth-bootstrap/node-a.token:/run/ips-auth-bootstrap/node-a.token:ro
+
+  node-b:
+    <<: *ips-node
+    depends_on:
+      discovery:
+        condition: service_healthy
+    environment:
+      <<: *ips-node-environment
+      API_PORT: "8081"
+      IPS_AUTH_GATEWAY_PORT: "8080"
+      KRAP3_API_PORT: "8081"
+      IPS_AUTH_NODE_TOKENS: /run/ips-auth-internal
+      IPS_AUTH_BOOTSTRAP_DIR: /run/ips-auth-bootstrap
+      IPS_ALLOW_BOOTSTRAP: "false"
+      IPS_ALLOW_CHANNEL_FIRST_REGISTER: "true"
+      NODE_ID: node-b
+      ORG_ID: org-node-b
+      ORG_NAME: NodeB
+      IPS_NODE_ROLE: ${NODE_B_ROLE:-ips}
+      SURICATA_RULE_LIFECYCLE_ENABLED: ${NODE_B_SURICATA_RULE_LIFECYCLE_ENABLED:-false}
+      SURICATA_RULE_APPROVAL_TOKEN: ${NODE_B_SURICATA_RULE_APPROVAL_TOKEN:-}
+      SURICATA_RULE_APPROVER: ${NODE_B_SURICATA_RULE_APPROVER:-}
+      IPS_PEER_TRUST_FILE: ${NODE_B_IPS_PEER_TRUST_FILE:-/etc/ips-node/peers/trust.json}
+      IPS_PEER_OUTBOX_ENABLED: ${NODE_B_IPS_PEER_OUTBOX_ENABLED:-false}
+      IPS_PEER_AUTO_APPLY_TRUSTED: ${NODE_B_IPS_PEER_AUTO_APPLY_TRUSTED:-false}
+      IPS_PEER_SIGNING_PUBLIC_KEY_FILE: ${NODE_B_IPS_PEER_SIGNING_PUBLIC_KEY_FILE:-}
+      IPS_PEER_SIGNING_PRIVATE_KEY_FILE: ${NODE_B_IPS_PEER_SIGNING_PRIVATE_KEY_FILE:-}
+      IPS_PEER_SIGNING_KEY_ID: ${NODE_B_IPS_PEER_SIGNING_KEY_ID:-}
+    ports:
+      - "127.0.0.1:${NODE_B_UI_PORT:-13002}:3001"
+      - "127.0.0.1:${NODE_B_API_PORT:-18082}:8080"
+      - "127.0.0.1:${NODE_B_SURICATA_API_PORT:-18084}:8091"
+      - "127.0.0.1:${NODE_B_VICTIM_PORT:-18092}:8095"
+    volumes:
+      - node-b-database:/app/database
+      - node-b-fabric-ledger:/app/blockchain/data
+      - node-b-identity:/etc/ips-node
+      - node-b-suricata-config:/var/lib/ips-node/suricata/config
+      - node-b-suricata-rules:/var/lib/ips-node/suricata/rules
+      - node-b-suricata-eve:/var/log/suricata
+      - ./secrets/ips-auth-internal/node-b.token:/run/ips-auth-internal/node-b.token:ro
+      - ./secrets/auth-bootstrap/node-b.token:/run/ips-auth-bootstrap/node-b.token:ro
+
+  node-a-flowmeter:
+    build:
+      context: .
+      dockerfile: docker/cicflowmeter/Dockerfile
+    image: ips-final-cicflowmeter:latest
+    restart: unless-stopped
+    network_mode: service:node-a
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      TZ: UTC
+    depends_on:
+      node-a:
+        condition: service_healthy
+
+  node-b-flowmeter:
+    build:
+      context: .
+      dockerfile: docker/cicflowmeter/Dockerfile
+    image: ips-final-cicflowmeter:latest
+    restart: unless-stopped
+    network_mode: service:node-b
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    environment:
+      TZ: UTC
+    depends_on:
+      node-b:
+        condition: service_healthy
+
+networks:
+  ips-node-bridge:
+    driver: bridge
+
+volumes:
+  discovery-state:
+  node-a-database:
+  node-a-fabric-ledger:
+  node-a-identity:
+  node-a-suricata-config:
+  node-a-suricata-rules:
+  node-a-suricata-eve:
+  node-b-database:
+  node-b-fabric-ledger:
+  node-b-identity:
+  node-b-suricata-config:
+  node-b-suricata-rules:
+  node-b-suricata-eve:

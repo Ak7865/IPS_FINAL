@@ -1,0 +1,28 @@
+import requests
+import time
+import statistics
+
+URL = "http://192.168.56.129:3000/health"
+
+response_times = []
+
+for i in range(20):
+    start = time.perf_counter()
+
+    response = requests.get(URL, timeout=5)
+
+    elapsed = (time.perf_counter() - start) * 1000
+    response_times.append(elapsed)
+
+    print(
+        f"Request {i + 1}: "
+        f"HTTP {response.status_code} | "
+        f"{elapsed:.2f} ms"
+    )
+
+    time.sleep(1)
+
+print("\n--- Baseline Results ---")
+print(f"Average: {statistics.mean(response_times):.2f} ms")
+print(f"Minimum: {min(response_times):.2f} ms")
+print(f"Maximum: {max(response_times):.2f} ms")

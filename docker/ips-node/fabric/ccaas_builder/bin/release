@@ -1,0 +1,9 @@
+#!/usr/bin/env sh
+set -eu
+
+build_output="$1"
+release_output="$2"
+connection="$build_output/connection.json"
+[ -s "$connection" ] || { echo "connection.json missing from build output" >&2; exit 1; }
+mkdir -p "$release_output/chaincode/server"
+cp "$connection" "$release_output/chaincode/server/connection.json"
