@@ -63,6 +63,7 @@ desktop.ini
 .vscode/settings.json
 *.swp
 
-# ── Logs ─────────────────────────────────────────────────────
+# ── Logs & local recording notes ─────────────────────────────
 *.log
 /tmp/
+RECORDING_GUIDE.md

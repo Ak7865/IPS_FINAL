@@ -486,15 +486,26 @@
             <tbody>
               <tr><th style="width: 35%;">Collector</th><td id="ipsCollectorStatus">Not checked</td></tr>
               <tr><th>ML scorer service</th><td id="ipsMlStatus">Not checked</td></tr>
-              <tr><th>Dynamic node role</th><td>
-                <span id="ipsNodeRoleBadge" style="margin-right: 8px;">Not checked</span>
-                <select id="ipsRoleSelect" style="width: auto; display: inline-block; padding: 4px 8px;">
-                  <option value="ips">ips</option>
-                  <option value="victim">victim</option>
-                  <option value="attacker">attacker</option>
-                  <option value="observer">observer</option>
-                </select>
-                <button onclick="updateNodeRole()" class="btn btn-primary btn-sm" style="margin-left: 6px;">Update Role</button>
+              <tr><th>Adaptive node roles</th><td>
+                <div id="ipsMultiRoleBadges" style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px;">
+                  <span class="status-badge badge-offline">IPS: Checking…</span>
+                  <span class="status-badge badge-offline">Victim: Checking…</span>
+                  <span class="status-badge badge-offline">Attacker: Checking…</span>
+                  <span class="status-badge badge-offline">Observer: Checking…</span>
+                </div>
+                <div style="font-size: 11px; color: #555; margin-bottom: 6px;">
+                  Every node supports all 4 roles simultaneously: <strong>IPS</strong> (active sensor), <strong>Victim</strong> (when attacked), <strong>Attacker</strong> (when originating attacks), and <strong>Observer</strong> (when peers are attacked on the channel).
+                </div>
+                <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px;">
+                  <span id="ipsNodeRoleBadge" style="font-size: 11px; color: #666; margin-right: 4px;">Mode: Not checked</span>
+                  <select id="ipsRoleSelect" style="width: auto; display: inline-block; padding: 3px 6px; font-size: 12px;">
+                    <option value="ips">ips (auto all-4-role)</option>
+                    <option value="victim">victim (override)</option>
+                    <option value="attacker">attacker (override)</option>
+                    <option value="observer">observer (override)</option>
+                  </select>
+                  <button onclick="updateNodeRole()" class="btn btn-primary btn-sm">Update Mode</button>
+                </div>
               </td></tr>
               <tr><th>Persisted alerts</th><td id="ipsAlertCount">Not checked</td></tr>
               <tr><th>Persisted flows</th><td id="ipsFlowCount">Not checked</td></tr>
@@ -769,13 +780,26 @@
       const healthData = health.data || {};
       setIpsCell('ipsCollectorStatus', health.ok ? `${healthData.status || 'available'} (${healthData.node_id || 'node'})` : 'Unavailable', health.ok && healthData.status === 'ready');
       setIpsCell('ipsMlStatus', health.ok ? (healthData.ml_scorer || 'not reported') : 'Unavailable', health.ok && healthData.ml_scorer === 'ready');
+      const alertRows = alerts.ok && Array.isArray(alerts.data.alerts) ? alerts.data.alerts : [];
+      const flowRows = flows.ok && Array.isArray(flows.data.flows) ? flows.data.flows : [];
+      const meshRows = meshEvents.ok && Array.isArray(meshEvents.data) ? meshEvents.data : [];
+      const runtimeRole = (roleRes.ok && roleRes.data.role) ? String(roleRes.data.role).toLowerCase() : 'ips';
+      const victimPort = (roleRes.ok && roleRes.data.victim_port) ? Number(roleRes.data.victim_port) : 8095;
       if (roleRes.ok && roleRes.data.role) {
         const badge = document.getElementById('ipsNodeRoleBadge');
-        badge.textContent = `${roleRes.data.role} (victim port ${roleRes.data.victim_port || 8095})`;
+        badge.textContent = `Mode: ${roleRes.data.role} (victim port ${victimPort})`;
         document.getElementById('ipsRoleSelect').value = roleRes.data.role;
       } else {
-        document.getElementById('ipsNodeRoleBadge').textContent = 'Unavailable';
+        document.getElementById('ipsNodeRoleBadge').textContent = 'Mode: Unavailable';
       }
+      renderAdaptiveNodeRoles({
+        ipsActive: health.ok && healthData.status === 'ready',
+        runtimeRole,
+        victimPort,
+        alertRows,
+        flowRows,
+        meshRows
+      });
       setIpsCell('ipsAlertCount', alerts.ok ? String(alerts.data.count ?? 0) : 'Unavailable', alerts.ok);
       setIpsCell('ipsFlowCount', flows.ok ? String(flows.data.count ?? 0) : 'Unavailable', flows.ok);
       setIpsCell('ipsDecisionCount', decisions.ok ? String(decisions.data.count ?? 0) : 'Unavailable', decisions.ok);
@@ -855,6 +879,60 @@
       span.className = 'status-badge ' + (label === 'ML' ? 'badge-pending' : 'badge-channel');
       span.textContent = label;
       return span;
+    }
+
+    function renderAdaptiveNodeRoles({ ipsActive, runtimeRole, victimPort, alertRows, flowRows, meshRows }) {
+      const container = document.getElementById('ipsMultiRoleBadges');
+      if (!container) return;
+      container.replaceChildren();
+
+      const ownOrg = (currentAuthUser && currentAuthUser.orgName) ? String(currentAuthUser.orgName) : '';
+      const hasInboundAttack = alertRows.some(a =>
+        Number(a.destination_port) === Number(victimPort) ||
+        String(a.detection_source || '').toUpperCase() === 'ML_MODEL' ||
+        String(a.detection_source || '').toUpperCase() === 'SURICATA'
+      );
+      const localDstIps = new Set(alertRows.map(a => a.destination_ip).filter(Boolean));
+      const hasOutboundAttack = flowRows.some(f => {
+        const dstPort = Number(f.destination_port);
+        const srcIp = String(f.source_ip || '');
+        const dstIp = String(f.destination_ip || '');
+        return dstPort === Number(victimPort) && srcIp && !srcIp.endsWith('.0.1') && dstIp && !localDstIps.has(dstIp);
+      });
+      const peerAttackRows = meshRows.filter(e => ownOrg && e.orgName && String(e.orgName) !== ownOrg);
+      const latestPeerOrg = peerAttackRows.length ? String(peerAttackRows[0].orgName) : '';
+
+      const isVictim = runtimeRole === 'victim' || hasInboundAttack;
+      const isAttacker = runtimeRole === 'attacker' || hasOutboundAttack;
+      const isObserver = runtimeRole === 'observer' || (!isVictim && !isAttacker && peerAttackRows.length > 0);
+
+      const items = [
+        {
+          label: ipsActive ? 'IPS: ACTIVE (Suricata + ML)' : 'IPS: INACTIVE',
+          cls: ipsActive ? 'badge-online' : 'badge-offline'
+        },
+        {
+          label: isVictim ? 'Victim: ACTIVE (Attacked)' : 'Victim: STANDBY',
+          cls: isVictim ? 'badge-pending' : 'badge-channel'
+        },
+        {
+          label: isAttacker ? 'Attacker: ACTIVE (Originating)' : 'Attacker: STANDBY',
+          cls: isAttacker ? 'badge-pending' : 'badge-channel'
+        },
+        {
+          label: isObserver
+            ? `Observer: ACTIVE (${latestPeerOrg ? `Peer ${latestPeerOrg}` : 'Channel'})`
+            : 'Observer: STANDBY (Mesh Ready)',
+          cls: isObserver ? 'badge-online' : 'badge-channel'
+        }
+      ];
+
+      items.forEach(item => {
+        const span = document.createElement('span');
+        span.className = 'status-badge ' + item.cls;
+        span.textContent = item.label;
+        container.appendChild(span);
+      });
     }
 
     function renderAlertRows(rows, ok) {

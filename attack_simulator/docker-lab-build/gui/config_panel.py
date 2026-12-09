@@ -185,44 +185,46 @@ class ConfigPanel:
         self._bf_attempts_var = ctk.StringVar(value="10")
         self._bf_delay_var   = ctk.StringVar(value="2.0")
 
-        # Row 0 — Victim Node / Target IP / Port / Mode
-        ctk.CTkLabel(self._frame, text="Target IP").grid(row=0, column=0, padx=8, pady=4, sticky="w")
-        ip_entry = ctk.CTkEntry(self._frame, textvariable=self._ip_var, width=140)
-        ip_entry.grid(row=0, column=1, padx=8, pady=4, sticky="ew")
-
-        ctk.CTkLabel(self._frame, text="Port").grid(row=0, column=2, padx=8, pady=4, sticky="w")
-        port_entry = ctk.CTkEntry(self._frame, textvariable=self._port_var, width=70)
-        port_entry.grid(row=0, column=3, padx=8, pady=4, sticky="ew")
-
-        ctk.CTkLabel(self._frame, text="Mode").grid(row=0, column=4, padx=8, pady=4, sticky="w")
-        mode_menu = ctk.CTkOptionMenu(
-            self._frame, variable=self._mode_var,
-            values=[m[0] for m in MODES],
-            command=self._handle_mode_change,
-        )
-        mode_menu.grid(row=0, column=5, padx=8, pady=4, sticky="ew")
-
-        # Row 1 — Duration / Rate / Victim Preset + Source IP
-        ctk.CTkLabel(self._frame, text="Duration (s)").grid(row=1, column=0, padx=8, pady=4, sticky="w")
-        dur_entry = ctk.CTkEntry(self._frame, textvariable=self._dur_var, width=70)
-        dur_entry.grid(row=1, column=1, padx=8, pady=4, sticky="ew")
-
-        ctk.CTkLabel(self._frame, text="Rate (req/s)").grid(row=1, column=2, padx=8, pady=4, sticky="w")
-        rate_entry = ctk.CTkEntry(self._frame, textvariable=self._rate_var, width=70)
-        rate_entry.grid(row=1, column=3, padx=8, pady=4, sticky="ew")
-
+        # Row 0 — Victim Node / Target IP / Port
+        ctk.CTkLabel(self._frame, text="Victim Node").grid(row=0, column=0, padx=8, pady=4, sticky="w")
         victim_menu = ctk.CTkOptionMenu(
             self._frame, variable=self._victim_var,
             values=victim_labels,
             command=self._handle_victim_change,
         )
-        victim_menu.grid(row=1, column=4, padx=8, pady=4, sticky="ew")
-        self._src_label = ctk.CTkLabel(self._frame, text="Source IP: detecting…", text_color="#aaaaaa")
-        self._src_label.grid(row=1, column=5, padx=8, pady=4, sticky="w")
+        victim_menu.grid(row=0, column=1, padx=8, pady=4, sticky="ew")
 
-        # Row 2 — Brute Force extras (hidden by default)
+        ctk.CTkLabel(self._frame, text="Target IP").grid(row=0, column=2, padx=8, pady=4, sticky="w")
+        ip_entry = ctk.CTkEntry(self._frame, textvariable=self._ip_var, width=120)
+        ip_entry.grid(row=0, column=3, padx=8, pady=4, sticky="ew")
+
+        ctk.CTkLabel(self._frame, text="Port").grid(row=0, column=4, padx=8, pady=4, sticky="w")
+        port_entry = ctk.CTkEntry(self._frame, textvariable=self._port_var, width=70)
+        port_entry.grid(row=0, column=5, padx=8, pady=4, sticky="ew")
+
+        # Row 1 — Mode / Duration / Rate
+        ctk.CTkLabel(self._frame, text="Mode").grid(row=1, column=0, padx=8, pady=4, sticky="w")
+        mode_menu = ctk.CTkOptionMenu(
+            self._frame, variable=self._mode_var,
+            values=[m[0] for m in MODES],
+            command=self._handle_mode_change,
+        )
+        mode_menu.grid(row=1, column=1, padx=8, pady=4, sticky="ew")
+
+        ctk.CTkLabel(self._frame, text="Duration (s)").grid(row=1, column=2, padx=8, pady=4, sticky="w")
+        dur_entry = ctk.CTkEntry(self._frame, textvariable=self._dur_var, width=70)
+        dur_entry.grid(row=1, column=3, padx=8, pady=4, sticky="ew")
+
+        ctk.CTkLabel(self._frame, text="Rate (req/s)").grid(row=1, column=4, padx=8, pady=4, sticky="w")
+        rate_entry = ctk.CTkEntry(self._frame, textvariable=self._rate_var, width=70)
+        rate_entry.grid(row=1, column=5, padx=8, pady=4, sticky="ew")
+
+        # Row 2 — Source IP + Brute Force extras
+        self._src_label = ctk.CTkLabel(self._frame, text="Source IP: detecting…", text_color="#aaaaaa")
+        self._src_label.grid(row=2, column=0, columnspan=2, padx=8, pady=4, sticky="w")
+
         self._bf_frame = ctk.CTkFrame(self._frame, fg_color="transparent")
-        self._bf_frame.grid(row=2, column=0, columnspan=6, sticky="ew")
+        self._bf_frame.grid(row=2, column=2, columnspan=4, sticky="ew")
         ctk.CTkLabel(self._bf_frame, text="Max attempts").pack(side="left", padx=8)
         ctk.CTkEntry(self._bf_frame, textvariable=self._bf_attempts_var, width=60).pack(side="left")
         ctk.CTkLabel(self._bf_frame, text="Delay (s)").pack(side="left", padx=8)
@@ -237,7 +239,7 @@ class ConfigPanel:
         )
         self._desc_label.grid(row=3, column=0, columnspan=6, padx=8, pady=4, sticky="w")
 
-        self._editable_widgets = [ip_entry, port_entry, mode_menu, dur_entry, rate_entry]
+        self._editable_widgets = [victim_menu, ip_entry, port_entry, mode_menu, dur_entry, rate_entry]
 
     # ── TTK build ───────────────────────────────────────────────────────────────
 
@@ -248,7 +250,10 @@ class ConfigPanel:
         self._frame = ttk.LabelFrame(parent, text="Configuration", padding=8)
 
         self._ip_var          = tk.StringVar(value=self._cfg.get("default_target_ip", "127.0.0.1"))
-        self._port_var        = tk.StringVar(value=str(self._cfg.get("default_target_port", 28085)))
+        self._port_var        = tk.StringVar(value=str(self._cfg.get("default_target_port", 18091)))
+        self._victims         = self._cfg.get("victim_nodes", _DEFAULTS["victim_nodes"])
+        victim_labels         = [v["label"] for v in self._victims] + ["Custom"]
+        self._victim_var      = tk.StringVar(value=victim_labels[0])
         self._mode_var        = tk.StringVar(value=MODES[0][0])
         self._dur_var         = tk.StringVar(value="30")
         self._rate_var        = tk.StringVar(value="1.0")
@@ -256,34 +261,42 @@ class ConfigPanel:
         self._bf_delay_var    = tk.StringVar(value="2.0")
 
         r = 0
-        ttk.Label(self._frame, text="Target IP:").grid(row=r, column=0, sticky="w")
-        ip_entry = ttk.Entry(self._frame, textvariable=self._ip_var, width=18)
-        ip_entry.grid(row=r, column=1, padx=4)
-        ttk.Label(self._frame, text="Port:").grid(row=r, column=2, sticky="w", padx=(8, 0))
+        ttk.Label(self._frame, text="Victim Node:").grid(row=r, column=0, sticky="w")
+        victim_menu = ttk.Combobox(
+            self._frame, textvariable=self._victim_var,
+            values=victim_labels, state="readonly", width=24,
+        )
+        victim_menu.grid(row=r, column=1, padx=4)
+        victim_menu.bind("<<ComboboxSelected>>",
+                         lambda _: self._handle_victim_change(self._victim_var.get()))
+        ttk.Label(self._frame, text="Target IP:").grid(row=r, column=2, sticky="w", padx=(8, 0))
+        ip_entry = ttk.Entry(self._frame, textvariable=self._ip_var, width=16)
+        ip_entry.grid(row=r, column=3, padx=4)
+        ttk.Label(self._frame, text="Port:").grid(row=r, column=4, sticky="w", padx=(8, 0))
         port_entry = ttk.Entry(self._frame, textvariable=self._port_var, width=8)
-        port_entry.grid(row=r, column=3, padx=4)
-        ttk.Label(self._frame, text="Mode:").grid(row=r, column=4, sticky="w", padx=(8, 0))
+        port_entry.grid(row=r, column=5, padx=4)
+
+        r += 1
+        ttk.Label(self._frame, text="Mode:").grid(row=r, column=0, sticky="w")
         mode_menu = ttk.Combobox(
             self._frame, textvariable=self._mode_var,
-            values=[m[0] for m in MODES], state="readonly", width=18,
+            values=[m[0] for m in MODES], state="readonly", width=22,
         )
-        mode_menu.grid(row=r, column=5, padx=4)
+        mode_menu.grid(row=r, column=1, padx=4)
         mode_menu.bind("<<ComboboxSelected>>",
                        lambda _: self._handle_mode_change(self._mode_var.get()))
-
-        r += 1
-        ttk.Label(self._frame, text="Duration (s):").grid(row=r, column=0, sticky="w")
+        ttk.Label(self._frame, text="Duration (s):").grid(row=r, column=2, sticky="w", padx=(8, 0))
         dur_entry = ttk.Entry(self._frame, textvariable=self._dur_var, width=8)
-        dur_entry.grid(row=r, column=1, padx=4)
-        ttk.Label(self._frame, text="Rate (req/s):").grid(row=r, column=2, sticky="w", padx=(8, 0))
+        dur_entry.grid(row=r, column=3, padx=4)
+        ttk.Label(self._frame, text="Rate (req/s):").grid(row=r, column=4, sticky="w", padx=(8, 0))
         rate_entry = ttk.Entry(self._frame, textvariable=self._rate_var, width=8)
-        rate_entry.grid(row=r, column=3, padx=4)
-        self._src_label = ttk.Label(self._frame, text="Source IP: detecting…", foreground="gray")
-        self._src_label.grid(row=r, column=4, columnspan=2, padx=8, sticky="w")
+        rate_entry.grid(row=r, column=5, padx=4)
 
         r += 1
+        self._src_label = ttk.Label(self._frame, text="Source IP: detecting…", foreground="gray")
+        self._src_label.grid(row=r, column=0, columnspan=2, sticky="w")
         self._bf_frame = ttk.Frame(self._frame)
-        self._bf_frame.grid(row=r, column=0, columnspan=6, sticky="ew")
+        self._bf_frame.grid(row=r, column=2, columnspan=4, sticky="ew")
         ttk.Label(self._bf_frame, text="Max attempts:").pack(side="left", padx=4)
         ttk.Entry(self._bf_frame, textvariable=self._bf_attempts_var, width=5).pack(side="left")
         ttk.Label(self._bf_frame, text="Delay (s):").pack(side="left", padx=8)
@@ -297,7 +310,7 @@ class ConfigPanel:
         )
         self._desc_label.grid(row=r, column=0, columnspan=6, sticky="w", pady=4)
 
-        self._editable_widgets = [ip_entry, port_entry, mode_menu, dur_entry, rate_entry]
+        self._editable_widgets = [victim_menu, ip_entry, port_entry, mode_menu, dur_entry, rate_entry]
 
     # ── Internal ────────────────────────────────────────────────────────────────
 

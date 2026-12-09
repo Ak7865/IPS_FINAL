@@ -428,6 +428,7 @@ class AuthGatewayHandler(BaseHTTPRequestHandler):
             connection.request(method, upstream_path, body=body or None, headers=headers)
             response = connection.getresponse()
             is_sse = path == "/api/ledger/events" and response.status < 400
+            payload_bytes = b"" if (is_sse or method == "HEAD") else response.read()
             self.send_response(response.status)
             for name, value in response.getheaders():
                 if name.lower() in RESPONSE_HEADERS and name.lower() != "content-length":
@@ -435,8 +436,10 @@ class AuthGatewayHandler(BaseHTTPRequestHandler):
             if is_sse:
                 self.send_header("Cache-Control", "no-cache")
                 self.send_header("Connection", "close")
-            else:
-                self.send_header("Content-Length", response.getheader("Content-Length", "0"))
+            elif response.getheader("Content-Length") is not None:
+                self.send_header("Content-Length", response.getheader("Content-Length"))
+            elif method != "HEAD":
+                self.send_header("Content-Length", str(len(payload_bytes)))
             self.send_header("X-Content-Type-Options", "nosniff")
             self.end_headers()
             if method != "HEAD":
@@ -448,7 +451,7 @@ class AuthGatewayHandler(BaseHTTPRequestHandler):
                         self.wfile.write(chunk)
                         self.wfile.flush()
                 else:
-                    self.wfile.write(response.read())
+                    self.wfile.write(payload_bytes)
         except (OSError, TimeoutError, ConnectionError):
             self._send_error(502, "krap3_api_unavailable", "KRAP3 API is temporarily unavailable.")
         finally:
