@@ -1,0 +1,40 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+
+\tikzset{
+  methbox/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=30mm,fill=blue!6},
+  methproc/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=32mm,fill=green!8},
+  methdecision/.style={draw,thick,diamond,aspect=2,align=center,font=\small,inner sep=1.5pt,fill=yellow!15},
+  metharr/.style={-{Stealth[length=2.4mm]},thick},
+  methlabel/.style={font=\scriptsize,fill=white,inner sep=1pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm]
+  \node[methbox,minimum width=47mm] (start) {START: Observed Flow};
+  \node[methproc,below=of start,minimum width=47mm] (capture) {Capture Packets and Emit EVE};
+  \node[methproc,below=of capture,minimum width=47mm] (persist) {Persist Alert/Flow in SQLite};
+  \node[methproc,below=of persist,minimum width=47mm] (corr) {Correlate CICFlowMeter Flow};
+  \node[methdecision,below=9mm of corr] (unique) {Unique completed\\flow match?};
+  \node[methproc,below left=11mm and 14mm of unique] (fail) {Fail closed\\INSPECTION\_INCOMPLETE};
+  \node[methdecision,below right=11mm and 14mm of unique] (matched) {Suricata alert\\matched?};
+  \node[methproc,below left=11mm and 14mm of matched] (known) {Persist alert\\suppress ML};
+  \node[methproc,below right=11mm and 14mm of matched] (score) {Score flow\\experimental label};
+  \node[methbox,below=of score,minimum width=47mm] (end) {END: Persist Decision};
+
+  \draw[metharr] (start)--(capture);
+  \draw[metharr] (capture)--(persist);
+  \draw[metharr] (persist)--(corr);
+  \draw[metharr] (corr)--(unique);
+  \draw[metharr] (unique)--node[methlabel,above left]{No}(fail);
+  \draw[metharr] (unique)--node[methlabel,above right]{Yes}(matched);
+  \draw[metharr] (matched)--node[methlabel,above left]{Yes}(known);
+  \draw[metharr] (matched)--node[methlabel,above right]{No}(score);
+  \draw[metharr] (score)--(end);
+\end{tikzpicture}
+\end{document}

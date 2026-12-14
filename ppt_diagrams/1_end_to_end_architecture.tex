@@ -1,0 +1,41 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+
+\tikzset{
+  methbox/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=30mm,fill=blue!6},
+  methproc/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=32mm,fill=green!8},
+  methdb/.style={draw,thick,cylinder,shape border rotate=90,aspect=0.25,align=center,font=\small,minimum height=11mm,minimum width=30mm,fill=purple!9},
+  methdecision/.style={draw,thick,diamond,aspect=2,align=center,font=\small,inner sep=1.5pt,fill=yellow!15},
+  metharr/.style={-{Stealth[length=2.4mm]},thick},
+  methlabel/.style={font=\scriptsize,fill=white,inner sep=1pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=8mm and 8mm]
+  \node[methbox] (traffic) {Observed network traffic};
+  \node[methproc,right=of traffic] (sur) {Suricata sensor\\AF\_PACKET};
+  \node[methproc,right=of sur] (eve) {EVE JSON\\alerts and flows};
+  \node[methdb,right=of eve] (collector) {Collector\\+ SQLite};
+  \node[methproc,below=12mm of collector] (gate) {Flow correlation\\and inspection gate};
+  \node[methdecision,left=of gate] (alert) {Alert\\matched?};
+  \node[methproc,below left=10mm and 4mm of alert] (suppress) {Persist alert\\suppress ML};
+  \node[methproc,below right=10mm and 4mm of alert] (ml) {ML scoring\\experimental};
+  \node[methproc,below=12mm of ml] (rule) {Rule proposal,\\validation and apply};
+  \node[methdb,below=12mm of suppress] (fabric) {Hyperledger Fabric\\ledger};
+
+  \draw[metharr] (traffic)--(sur);
+  \draw[metharr] (sur)--(eve);
+  \draw[metharr] (eve)--(collector);
+  \draw[metharr] (collector)--(gate);
+  \draw[metharr] (gate)--(alert);
+  \draw[metharr] (alert)--node[methlabel,above left]{Yes}(suppress);
+  \draw[metharr] (alert)--node[methlabel,above right]{No}(ml);
+  \draw[metharr] (ml)--(rule);
+  \draw[metharr] (rule)--(fabric);
+\end{tikzpicture}
+\end{document}

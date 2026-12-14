@@ -1,0 +1,38 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+
+\tikzset{
+  methbox/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=30mm,fill=blue!6},
+  methproc/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=32mm,fill=green!8},
+  methmodel/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=29mm,fill=orange!13},
+  metharr/.style={-{Stealth[length=2.4mm]},thick}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=7mm and 13mm]
+  \node[methbox,minimum width=45mm] (data) {CIC-IDS2017 Dataset\\8 raw CSV files};
+  \node[methproc,below=of data,minimum width=45mm] (pre) {Chunked preprocessing\\duplicate removal and validation};
+  \node[methproc,below=of pre,minimum width=45mm] (feat) {Feature engineering\\binary and multiclass labels};
+  \node[methproc,below=of feat,minimum width=45mm] (matrix) {11-feature matrix};
+  \node[methmodel,below left=10mm and 15mm of matrix] (rf) {Random Forest};
+  \node[methmodel,below right=10mm and 15mm of matrix] (xgb) {XGBoost};
+  \node[methproc,below=18mm of matrix,minimum width=45mm] (eval) {Model evaluation\\metrics and confusion matrices};
+  \node[methbox,below=of eval,minimum width=45mm] (trained) {Trained supervised models};
+  \node[methbox,below=of trained,minimum width=45mm] (deploy) {Model deployment};
+
+  \draw[metharr] (data)--(pre);
+  \draw[metharr] (pre)--(feat);
+  \draw[metharr] (feat)--(matrix);
+  \draw[metharr] (matrix.south)--++(0,-3mm)-|(rf.north);
+  \draw[metharr] (matrix.south)--++(0,-3mm)-|(xgb.north);
+  \draw[metharr] (rf.south)|-(eval.west);
+  \draw[metharr] (xgb.south)|-(eval.east);
+  \draw[metharr] (eval)--(trained);
+  \draw[metharr] (trained)--(deploy);
+\end{tikzpicture}
+\end{document}

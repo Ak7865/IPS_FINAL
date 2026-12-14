@@ -1,0 +1,40 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+
+\tikzset{
+  methbox/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=30mm,fill=blue!6},
+  methproc/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=32mm,fill=green!8},
+  methmodel/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=29mm,fill=orange!13},
+  metharr/.style={-{Stealth[length=2.4mm]},thick}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=6mm and 13mm]
+  \node[methbox,minimum width=45mm] (net) {Network Traffic};
+  \node[methproc,below=of net,minimum width=45mm] (suri) {Suricata};
+  \node[methproc,below=of suri,minimum width=45mm] (eve) {EVE JSON};
+  \node[methproc,below=of eve,minimum width=55mm] (filt) {Event Filtering and\\Flow Feature Extraction};
+  \node[methproc,below=of filt,minimum width=45mm] (adapt) {Runtime Feature Preprocessing};
+  \node[methmodel,below left=10mm and 15mm of adapt] (rf) {Random Forest};
+  \node[methmodel,below right=10mm and 15mm of adapt] (xgb) {XGBoost};
+  \node[methproc,below=17mm of adapt,minimum width=48mm] (vote) {Equal-weight Soft Voting};
+  \node[methproc,below=of vote,minimum width=48mm] (engine) {ML Detection Engine};
+  \node[methbox,below=of engine,minimum width=48mm] (score) {Suspicious Traffic Score\\and decision record};
+
+  \draw[metharr] (net)--(suri);
+  \draw[metharr] (suri)--(eve);
+  \draw[metharr] (eve)--(filt);
+  \draw[metharr] (filt)--(adapt);
+  \draw[metharr] (adapt.south)--++(0,-3mm)-|(rf.north);
+  \draw[metharr] (adapt.south)--++(0,-3mm)-|(xgb.north);
+  \draw[metharr] (rf.south)|-(vote.west);
+  \draw[metharr] (xgb.south)|-(vote.east);
+  \draw[metharr] (vote)--(engine);
+  \draw[metharr] (engine)--(score);
+\end{tikzpicture}
+\end{document}

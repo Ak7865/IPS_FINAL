@@ -1,0 +1,32 @@
+\documentclass[tikz,border=12pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric,arrows.meta,positioning,calc}
+
+\tikzset{
+  methproc/.style={draw,thick,rounded corners=3pt,align=center,font=\small,minimum height=9mm,minimum width=32mm,fill=green!8},
+  methactor/.style={draw,thick,ellipse,align=center,font=\small,minimum width=25mm,minimum height=9mm,fill=gray!12},
+  metharr/.style={-{Stealth[length=2.4mm]},thick},
+  methdarr/.style={{Stealth[length=2.4mm]}-{Stealth[length=2.4mm]},thick},
+  methlabel/.style={font=\scriptsize,fill=white,inner sep=1pt}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=22mm and 27mm]
+  \node[methactor] (network) {Network\\Environment};
+  \node[methactor,right=55mm of network] (admin) {Administrator /\\Security Analyst};
+  \node[methproc,below=22mm of $(network)!0.5!(admin)$,minimum width=68mm,minimum height=19mm] (system) {0. Adaptive Intrusion Detection\\System Leveraging Hyperledger Fabric};
+  \node[methactor,below left=23mm and 8mm of system] (peers) {Participating\\Peer Nodes};
+  \node[methactor,below right=23mm and 8mm of system] (fabric) {Hyperledger Fabric\\Network};
+
+  \draw[metharr] (network)--node[methlabel,left]{Network packets}(system);
+  \draw[metharr] (system)--node[methlabel,right]{Inspection outcomes}(network);
+  \draw[metharr] (admin)--node[methlabel,right,align=center]{Configuration, approval,\\management requests}(system);
+  \draw[metharr] (system)--node[methlabel,left]{Alerts, status, audit results}(admin);
+  \draw[methdarr] (system)--node[methlabel,left,align=center]{Signed rule updates /\\authenticated acknowledgements}(peers);
+  \draw[methdarr] (system)--node[methlabel,right,align=center]{Security events, rule records,\\verification queries}(fabric);
+\end{tikzpicture}
+\end{document}

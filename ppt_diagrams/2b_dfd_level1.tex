@@ -1,0 +1,87 @@
+\documentclass[tikz,border=10pt,convert={density=600,outext=.png}]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning,fit,backgrounds,arrows.meta,shapes.geometric,calc}
+
+\begin{document}
+\begin{tikzpicture}[
+  >=Stealth,
+  font=\small,
+  entity/.style={
+    rectangle, draw=blue!75!black, fill=blue!10, line width=1.1pt,
+    minimum width=3.3cm, minimum height=0.85cm,
+    align=center, font=\small\bfseries
+  },
+  process/.style={
+    circle, draw=orange!85!black, fill=orange!12, line width=1.1pt,
+    minimum size=2.25cm, text width=1.95cm,
+    align=center, font=\scriptsize\bfseries
+  },
+  datastore/.style={
+    rectangle, fill=green!10,
+    minimum width=3.2cm, minimum height=0.82cm,
+    text width=3.0cm,
+    align=center, font=\scriptsize\bfseries,
+    append after command={
+      \pgfextra{
+        \draw[green!65!black, line width=1.2pt]
+          (\tikzlastnode.north west) -- (\tikzlastnode.north east)
+          (\tikzlastnode.south west) -- (\tikzlastnode.south east);
+      }
+    }
+  },
+  flow/.style={-{Stealth[length=2.2mm]}, thick, draw=black!85},
+  flowlabel/.style={font=\scriptsize, align=center, inner sep=2pt, text=black}
+]
+
+% SECTION LABELS
+\node[font=\footnotesize\bfseries, text=blue!70!black] at (9.8, 9.45) {EXTERNAL ENTITIES};
+\node[font=\footnotesize\bfseries, text=orange!80!black] at (9.8, 6.95) {SYSTEM PROCESSES};
+\node[font=\footnotesize\bfseries, text=green!55!black] at (9.8, -2.65) {PERSISTENT DATA STORES};
+
+% EXTERNAL ENTITIES (y = 8.4)
+\node[entity] (network) at (0, 8.4) {Network\\Environment};
+\node[entity] (peers) at (15.6, 8.4) {Authorized\\Peer Nodes};
+\node[entity, minimum width=3.6cm] (admin) at (19.6, 8.4) {Administrator /\\Security Analyst};
+
+% MAIN PROCESS ROW (y = 5.2)
+\node[process] (p1) at (0, 5.2) {P1\\Traffic Inspection\\and Event Collection};
+\node[process] (p2) at (4.4, 5.2) {P2\\Flow Correlation\\and Feature Extraction};
+\node[process] (p3) at (12.0, 5.2) {P3\\ML Detection\\and Decision Recording};
+\node[process] (p4) at (19.6, 5.2) {P4\\Rule Proposal\\and Controlled Application};
+
+% SECOND PROCESS ROW (y = 1.55)
+\node[process] (p6) at (8.2, 1.55) {P6\\Fabric Audit\\and Verification};
+\node[process] (p5) at (15.6, 1.55) {P5\\Signed Peer\\Synchronization};
+
+% DATA STORES — SINGLE COMPACT BOTTOM ROW FOR 16:9 PPT SLIDE FIT (y = -1.65)
+\node[datastore] (d1) at (4.4, -1.65) {D1: Node-local\\SQLite Database};
+\node[datastore] (d4) at (8.2, -1.65) {D4: Hyperledger\\Fabric Ledger};
+\node[datastore] (d2) at (12.0, -1.65) {D2: Deployed ML\\Model Files};
+\node[datastore] (d3) at (19.6, -1.65) {D3: Authentication\\SQLite Database};
+
+% EXTERNAL ENTITY FLOWS
+\draw[flow] (network.south) -- node[flowlabel, right]{Network Packets} (p1.north);
+\draw[flow] (peers.south) -- node[flowlabel, right, pos=0.22]{Authenticated\\Updates} (p5.north);
+\draw[flow] (admin.south) -- node[flowlabel, right]{Configuration\\and Approval} (p4.north);
+
+% MAIN PROCESS FLOWS
+\draw[flow] (p1.east) -- node[flowlabel, above]{EVE Events /\\Flow Records} (p2.west);
+\draw[flow] (p2.east) -- node[flowlabel, above]{Feature Vectors} (p3.west);
+\draw[flow] (p3.east) -- node[flowlabel, above, pos=0.72]{Detection\\Evidence} (p4.west);
+
+% RULE MANAGEMENT AND SYNCHRONIZATION
+\draw[flow] (p4.south west) -- node[flowlabel, below right, pos=0.45]{Approved\\Rule Updates} (p5.north east);
+\draw[flow] (p5.west) -- node[flowlabel, above, pos=0.25]{Signed Update\\Records} (p6.east);
+
+% PROCESS AND DATA STORE FLOWS
+\draw[flow] (p2.south) -- node[flowlabel, left, pos=0.68]{Flow and\\Correlation Records} (d1.north);
+\draw[flow] (p6.south) -- node[flowlabel, left, pos=0.48]{Audit and\\Verification Logs} (d4.north);
+\draw[flow] (d2.north) -- node[flowlabel, right, pos=0.68]{Model\\Parameters} (p3.south);
+\draw[flow] (p4.south) -- node[flowlabel, right, pos=0.68]{User and\\Approval Records} (d3.north);
+
+\end{tikzpicture}
+\end{document}
