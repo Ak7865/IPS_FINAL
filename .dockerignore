@@ -11,8 +11,16 @@
 !docker/ips-node/suricata/eve_collector.py
 !docker/ips-node/suricata/phase3-probe.rules
 !docker/ips-node/suricata/flow_gate.py
+!docker/ips-node/suricata/configure_rules.py
 !docker/ips-node/suricata/rule_lifecycle.py
+!docker/ips-node/suricata/ai_rule_deployer.py
 !docker/ips-node/suricata/rule_sync.py
+!docker/ai-engine/
+!docker/ai-engine/**
+!ai/
+!ai/**
+!config/
+!config/nodes.json
 !docker/ips-auth/
 !docker/ips-auth/Dockerfile
 !docker/ips-auth/auth_registry.py
@@ -52,3 +60,6 @@
 !k-ra3p-unified-ui/
 !k-ra3p-unified-ui/index.html
 secrets/
+ai/**/__pycache__/
+ai/**/*.pyc
+ai/**/*.sqlite3*

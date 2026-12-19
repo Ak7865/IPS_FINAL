@@ -48,6 +48,9 @@ export CORE_PEER_TLS_ROOTCERT_FILE="$FABRIC_PEER_TLS/ca.crt"
 SURICATA_INTERFACE="${SURICATA_INTERFACE:-eth0}"
 SURICATA_CONFIG="${SURICATA_CONFIG:-/var/lib/ips-node/suricata/config/suricata.yaml}"
 SURICATA_RULE="${SURICATA_RULE:-/var/lib/ips-node/suricata/rules/phase3-probe.rules}"
+SURICATA_AI_RULE="${SURICATA_AI_RULE:-/var/lib/ips-node/suricata/rules/ips-ai-generated.rules}"
+SURICATA_IPS_MODE="${SURICATA_IPS_MODE:-ids}"
+SURICATA_NFQUEUE_NUM="${SURICATA_NFQUEUE_NUM:-0}"
 SURICATA_LOG_DIR="${SURICATA_LOG_DIR:-/var/log/suricata}"
 SURICATA_EVE_FILE="${SURICATA_EVE_FILE:-/var/log/suricata/eve.json}"
 SURICATA_DB_PATH="${SURICATA_DB_PATH:-/app/database/suricata_alerts.sqlite3}"
@@ -125,8 +128,12 @@ PY
 if [[ ! -f "$SURICATA_RULE" ]]; then
     install -m 0644 /usr/local/share/ips-node/suricata/phase3-probe.rules "$SURICATA_RULE"
 fi
-python3 /usr/local/bin/configure_suricata_rules.py "$SURICATA_CONFIG" "$SURICATA_RULE"
-export SURICATA_CONFIG SURICATA_RULE SURICATA_LOG_DIR SURICATA_SOCKET_PATH
+if [[ ! -f "$SURICATA_AI_RULE" ]]; then
+    printf '# AI-generated Suricata rules (unanimous consensus required)\n' > "$SURICATA_AI_RULE"
+    chmod 0644 "$SURICATA_AI_RULE"
+fi
+python3 /usr/local/bin/configure_suricata_rules.py "$SURICATA_CONFIG" "$SURICATA_RULE" "$SURICATA_AI_RULE"
+export SURICATA_CONFIG SURICATA_RULE SURICATA_AI_RULE SURICATA_IPS_MODE SURICATA_NFQUEUE_NUM SURICATA_LOG_DIR SURICATA_SOCKET_PATH
 rm -f /run/suricata/suricata.pid "$SURICATA_SOCKET_PATH"
 chown -R suricata:suricata "$SURICATA_LOG_DIR" /run/suricata
 
@@ -168,11 +175,25 @@ export CHAINCODE_SERVER_ADDRESS="127.0.0.1:7054"
 CHAINCODE_PID=$!
 CHILD_PIDS+=("$CHAINCODE_PID")
 
-# The managed rule file is listed in the YAML so socket reload can find it.
+# The managed rule files are listed in the YAML so socket reload can find them.
 # Passing -s or -S when launching the live engine disables Suricata rule reloads.
-suricata --af-packet="$SURICATA_INTERFACE" -c "$SURICATA_CONFIG" \
-    -l "$SURICATA_LOG_DIR" --pidfile /run/suricata/suricata.pid --init-errors-fatal \
-    --user=suricata --group=suricata &
+# Default SURICATA_IPS_MODE=ids preserves Phase 1 AF_PACKET detection-only mode.
+# Opt-in SURICATA_IPS_MODE=inline uses NFQUEUE scoped strictly to IPS_LAB_VICTIM_PORT.
+if [[ "$SURICATA_IPS_MODE" == "inline" ]]; then
+    printf 'Starting Suricata in opt-in inline IPS mode (NFQUEUE %s on victim port %s)\n' "$SURICATA_NFQUEUE_NUM" "${IPS_LAB_VICTIM_PORT:-8095}"
+    iptables -N IPS_LAB_NFQUEUE 2>/dev/null || true
+    iptables -F IPS_LAB_NFQUEUE
+    iptables -A IPS_LAB_NFQUEUE -j NFQUEUE --queue-num "$SURICATA_NFQUEUE_NUM" --queue-bypass
+    iptables -C INPUT -p tcp --dport "${IPS_LAB_VICTIM_PORT:-8095}" -j IPS_LAB_NFQUEUE 2>/dev/null \
+        || iptables -I INPUT 1 -p tcp --dport "${IPS_LAB_VICTIM_PORT:-8095}" -j IPS_LAB_NFQUEUE
+    suricata -q "$SURICATA_NFQUEUE_NUM" -c "$SURICATA_CONFIG" \
+        -l "$SURICATA_LOG_DIR" --pidfile /run/suricata/suricata.pid --init-errors-fatal \
+        --user=suricata --group=suricata &
+else
+    suricata --af-packet="$SURICATA_INTERFACE" -c "$SURICATA_CONFIG" \
+        -l "$SURICATA_LOG_DIR" --pidfile /run/suricata/suricata.pid --init-errors-fatal \
+        --user=suricata --group=suricata &
+fi
 SURICATA_PID=$!
 CHILD_PIDS+=("$SURICATA_PID")
 

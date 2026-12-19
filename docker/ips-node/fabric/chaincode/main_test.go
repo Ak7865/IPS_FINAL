@@ -100,3 +100,58 @@ func TestRecordRejectsHashMismatchAndChangedDuplicate(t *testing.T) {
 		t.Fatal("Record accepted changed content under an existing record ID")
 	}
 }
+
+func TestPhase2RuleConsensusRecordTypes(t *testing.T) {
+	stub := shimtest.NewMockStub("ipsledger", &ipsLedgerChaincode{})
+	ruleHash := "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	types := []struct {
+		id         string
+		recordType string
+		payload    string
+	}{
+		{"ai-prop-01", "RULE_PROPOSED", `{"rule_id":"ai-1","status":"PENDING_CONSENSUS"}`},
+		{"ai-vote-01", "RULE_VOTE", `{"rule_id":"ai-1","node_id":"node-b","decision":"APPROVE"}`},
+		{"ai-cons-01", "RULE_CONSENSUS", `{"rule_id":"ai-1","status":"APPROVED","votes":3}`},
+		{"ai-revk-01", "RULE_REVOKED", `{"rule_id":"ai-1","status":"REVOKED"}`},
+	}
+	for i, tc := range types {
+		raw := json.RawMessage(tc.payload)
+		digest := sha256.Sum256(raw)
+		rec := ledgerRecord{
+			RecordID:      tc.id,
+			RecordType:    tc.recordType,
+			NodeID:        "node-a",
+			MSPID:         "NodeAMSP",
+			UpdateID:      tc.id,
+			SID:           9500001,
+			Revision:      1,
+			RuleHash:      ruleHash,
+			OriginNodeID:  "node-a",
+			Version:       int64(i + 1),
+			CreatedAt:     "2026-12-19T12:00:00Z",
+			Payload:       raw,
+			PayloadSHA256: hex.EncodeToString(digest[:]),
+		}
+		status, resp := invokeRecord(t, stub, "fabric-p2-tx-"+tc.id, rec)
+		if status != 200 {
+			t.Fatalf("%s failed with status %d: %s", tc.recordType, status, string(resp))
+		}
+	}
+
+	// Reject unknown record type
+	badPayload := json.RawMessage(`{"x":1}`)
+	badDigest := sha256.Sum256(badPayload)
+	badRec := ledgerRecord{
+		RecordID:      "bad-01",
+		RecordType:    "UNSUPPORTED_TYPE",
+		NodeID:        "node-a",
+		MSPID:         "NodeAMSP",
+		CreatedAt:     "2026-12-19T12:00:00Z",
+		Payload:       badPayload,
+		PayloadSHA256: hex.EncodeToString(badDigest[:]),
+	}
+	status, _ := invokeRecord(t, stub, "fabric-bad-tx", badRec)
+	if status == 200 {
+		t.Fatal("Record accepted unsupported record type")
+	}
+}

@@ -66,6 +66,7 @@ COPY docker/ips-node/suricata/eve_collector.py /usr/local/bin/ips-suricata-colle
 COPY docker/ips-node/suricata/flow_gate.py /usr/local/bin/flow_gate.py
 COPY docker/ips-node/suricata/configure_rules.py /usr/local/bin/configure_suricata_rules.py
 COPY docker/ips-node/suricata/rule_lifecycle.py /usr/local/bin/rule_lifecycle.py
+COPY docker/ips-node/suricata/ai_rule_deployer.py /usr/local/bin/ai_rule_deployer.py
 COPY docker/ips-node/suricata/rule_sync.py /usr/local/bin/rule_sync.py
 COPY docker/ips-node/suricata/phase3-probe.rules /usr/local/share/ips-node/suricata/phase3-probe.rules
 RUN if ! getent group suricata >/dev/null; then groupadd --system suricata; fi \

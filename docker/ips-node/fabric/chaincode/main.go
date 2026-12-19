@@ -133,7 +133,8 @@ func validateRecord(record ledgerRecord) error {
 		return fmt.Errorf("transaction ID is assigned by Fabric")
 	}
 	switch record.RecordType {
-	case "DETECTION_EVENT", "RULE_APPLIED", "RULE_IMPORTED", "RULE_ROLLED_BACK":
+	case "DETECTION_EVENT", "RULE_APPLIED", "RULE_IMPORTED", "RULE_ROLLED_BACK",
+		"RULE_PROPOSED", "RULE_VOTE", "RULE_CONSENSUS", "RULE_REVOKED":
 	default:
 		return fmt.Errorf("record type is invalid")
 	}

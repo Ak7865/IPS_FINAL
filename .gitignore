@@ -5,15 +5,23 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+venv/
 *.egg-info/
 dist/
 build/
 .pip-tmp/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+*.db
 
 # ── Datasets (too large for git) ─────────────────────────────
 datasets/raw/
 datasets/processed/
 datasets/splits/
+datasets/interim/
+ml/models/phase2/*.tmp
 
 # ── Runtime state
 runtime/blocked_ips.json

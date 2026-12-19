@@ -16,19 +16,27 @@ RULE_FILES = re.compile(
 )
 
 
-def configure_rule_path(config_file: Path, rule_file: Path) -> bool:
-    """Point YAML reloads at the same managed file used by Suricata startup.
+def configure_rule_path(
+    config_file: Path,
+    rule_file: Path,
+    extra_rule_files: list[Path] | None = None,
+) -> bool:
+    """Point YAML reloads at the managed rules file(s) used by Suricata startup.
 
     Returns True when the config changed. Unknown YAML layouts fail closed.
     """
     config_file = Path(config_file)
-    rule_file = Path(rule_file)
+    all_rules = [Path(rule_file)] + [Path(p) for p in (extra_rule_files or [])]
+    rule_file = all_rules[0]
     if config_file.is_symlink() or not config_file.is_file():
         raise ValueError("suricata_config_unavailable")
-    if rule_file.is_symlink() or not rule_file.is_file() or not rule_file.is_absolute():
-        raise ValueError("managed_rule_file_unavailable")
-    if any(ord(char) < 32 for char in str(rule_file)):
-        raise ValueError("managed_rule_path_invalid")
+    for rf in all_rules:
+        if rf.is_symlink() or not rf.is_file() or not rf.is_absolute():
+            raise ValueError("managed_rule_file_unavailable")
+        if any(ord(char) < 32 for char in str(rf)):
+            raise ValueError("managed_rule_path_invalid")
+        if rf.parent != rule_file.parent:
+            raise ValueError("managed_rule_files_must_share_directory")
 
     try:
         original = config_file.read_text(encoding="utf-8")
@@ -39,9 +47,9 @@ def configure_rule_path(config_file: Path, rule_file: Path) -> bool:
         raise ValueError("suricata_rule_config_layout_unrecognized")
 
     rule_dir = json.dumps(rule_file.parent.as_posix())
-    rule_name = json.dumps(rule_file.name)
+    rule_entries = "".join(f"  - {json.dumps(rf.name)}\n" for rf in all_rules)
     updated = DEFAULT_PATH.sub(lambda _match: f"default-rule-path: {rule_dir}", original)
-    updated = RULE_FILES.sub(lambda _match: f"rule-files:\n  - {rule_name}\n", updated)
+    updated = RULE_FILES.sub(lambda _match: f"rule-files:\n{rule_entries}", updated)
     if updated == original:
         return False
 
@@ -73,10 +81,11 @@ def configure_rule_path(config_file: Path, rule_file: Path) -> bool:
 def main() -> None:
     import sys
 
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: configure_rules.py SURICATA_CONFIG SURICATA_RULE")
+    if len(sys.argv) < 3:
+        raise SystemExit("usage: configure_rules.py SURICATA_CONFIG SURICATA_RULE [EXTRA_RULE ...]")
     try:
-        changed = configure_rule_path(Path(sys.argv[1]), Path(sys.argv[2]))
+        extras = [Path(arg) for arg in sys.argv[3:]] if len(sys.argv) > 3 else None
+        changed = configure_rule_path(Path(sys.argv[1]), Path(sys.argv[2]), extras)
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
     print("Suricata rule reload path configured" if changed else "Suricata rule reload path already configured")
