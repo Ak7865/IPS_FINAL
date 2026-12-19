@@ -16,6 +16,8 @@ PORT = int(os.environ.get("IPS_UNIFIED_UI_PORT", "3001"))
 AUTH_GATEWAY_PORT = int(os.environ.get("IPS_AUTH_GATEWAY_PORT", "8080"))
 KRAP3_UI_PORT = int(os.environ.get("UI_PORT", "3000"))
 COLLECTOR_PORT = int(os.environ.get("SURICATA_COLLECTOR_PORT", "8091"))
+AI_ENGINE_URL = os.environ.get("AI_ENGINE_URL", "http://ai-engine:18098").rstrip("/")
+AI_ENGINE_TOKEN = os.environ.get("AI_ENGINE_TOKEN", "").strip()
 INDEX = Path("/usr/local/share/ips-unified-ui/index.html")
 COLLECTOR_READ_PATHS = {
     "/healthz",
@@ -25,6 +27,7 @@ COLLECTOR_READ_PATHS = {
     "/api/v1/ml-decisions",
     "/api/v1/rules/status",
     "/api/v1/rules/proposals",
+    "/api/v1/ai/rules/status",
     "/api/v1/fabric/status",
     "/api/v1/fabric/records",
     "/api/v1/fabric/submissions",
@@ -37,6 +40,8 @@ COLLECTOR_WRITE_PATHS = {
     "/api/v1/rules/apply",
     "/api/v1/rules/rollback",
     "/api/v1/peer-updates/approve",
+    "/api/v1/ai/rules/deploy",
+    "/api/v1/ai/rules/revoke",
 }
 REQUEST_HEADERS = {
     "accept",
@@ -87,6 +92,17 @@ class UnifiedUIHandler(BaseHTTPRequestHandler):
         if parsed.path == "/api" or parsed.path.startswith("/api/"):
             self._proxy("127.0.0.1", AUTH_GATEWAY_PORT, parsed.path, parsed.query, "GET")
             return
+        if parsed.path.startswith("/ai/"):
+            upstream_path = parsed.path[len("/ai"):]
+            if not (upstream_path == "/healthz" or upstream_path.startswith("/api/v1/ai/")):
+                self._send_json(404, {"error": "ai_route_not_available"})
+                return
+            if not self._has_authenticated_session():
+                self._send_json(401, {"error": "authentication_required"})
+                return
+            ai_parsed = urlsplit(AI_ENGINE_URL)
+            self._proxy(ai_parsed.hostname or "ai-engine", ai_parsed.port or 18098, upstream_path, parsed.query, "GET")
+            return
         if parsed.path.startswith("/collector/"):
             upstream_path = parsed.path[len("/collector"):]
             if upstream_path not in COLLECTOR_READ_PATHS:
@@ -116,6 +132,18 @@ class UnifiedUIHandler(BaseHTTPRequestHandler):
         if path == "/api" or path.startswith("/api/"):
             parsed = urlsplit(self.path)
             self._proxy("127.0.0.1", AUTH_GATEWAY_PORT, parsed.path, parsed.query, method)
+            return
+        if method == "POST" and path.startswith("/ai/"):
+            upstream_path = path[len("/ai"):]
+            if not upstream_path.startswith("/api/v1/ai/"):
+                self._send_json(404, {"error": "ai_route_not_available"})
+                return
+            if not self._has_authenticated_session(require_csrf=True):
+                self._send_json(401, {"error": "authentication_required_or_csrf_invalid"})
+                return
+            parsed = urlsplit(self.path)
+            ai_parsed = urlsplit(AI_ENGINE_URL)
+            self._proxy(ai_parsed.hostname or "ai-engine", ai_parsed.port or 18098, upstream_path, parsed.query, method)
             return
         if method == "POST" and path.startswith("/collector/"):
             upstream_path = path[len("/collector"):]
@@ -153,6 +181,8 @@ class UnifiedUIHandler(BaseHTTPRequestHandler):
         if forwarded_host:
             headers["X-Forwarded-Host"] = forwarded_host
             headers["X-Forwarded-Proto"] = "http"
+        if AI_ENGINE_TOKEN and host == (urlsplit(AI_ENGINE_URL).hostname or "ai-engine") and port == (urlsplit(AI_ENGINE_URL).port or 18098):
+            headers["Authorization"] = f"Bearer {AI_ENGINE_TOKEN}"
         if body:
             headers["Content-Length"] = str(len(body))
 

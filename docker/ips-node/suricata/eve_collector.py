@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import ipaddress
 import json
 import math
@@ -33,6 +34,7 @@ from fabric_client import (  # noqa: E402
 )
 
 from flow_gate import evaluate_and_score, normalized_tuple
+from ai_rule_deployer import AiRuleDeployer, create_system_ai_rule_deployer
 from rule_lifecycle import (
     RuleLifecycle,
     RuleLifecycleError,
@@ -67,9 +69,19 @@ FLOW_GATE_POLL_SECONDS = float(os.environ.get("FLOW_GATE_POLL_SECONDS", "0.5"))
 STOP = threading.Event()
 SCORER_LOAD_ERROR: str | None = None
 RULE_MANAGER: RuleLifecycle | None = None
+AI_RULE_DEPLOYER: AiRuleDeployer | None = None
 SYNC_RECEIVER: RuleSyncReceiver | None = None
 SYNC_OUTBOX: RuleSyncOutbox | None = None
 FABRIC_CLIENT: FabricClient | None = None
+AI_ENGINE_URL = os.environ.get("AI_ENGINE_URL", "").strip().rstrip("/")
+AI_ENGINE_TOKEN = os.environ.get("AI_ENGINE_TOKEN", "").strip()
+AI_AUTO_GENERATE_RULES = os.environ.get("AI_AUTO_GENERATE_RULES", "false").strip().lower() in {
+    "1", "true", "yes"
+}
+SURICATA_IPS_MODE = os.environ.get("SURICATA_IPS_MODE", "ids").strip().lower() or "ids"
+SURICATA_ALLOW_DROP_RULES = os.environ.get("SURICATA_ALLOW_DROP_RULES", "false").strip().lower() in {
+    "1", "true", "yes"
+}
 PEER_SIGNING_PRIVATE_KEY_FILE = os.environ.get("IPS_PEER_SIGNING_PRIVATE_KEY_FILE", "").strip()
 PEER_AUTO_APPLY_TRUSTED = os.environ.get("IPS_PEER_AUTO_APPLY_TRUSTED", "false").strip().lower() in {
     "1", "true", "yes"
@@ -295,6 +307,22 @@ def initialize_database() -> None:
                 reason TEXT,
                 created_at REAL NOT NULL,
                 updated_at REAL NOT NULL
+            )
+            """
+        )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS ai_received_proposals (
+                rule_id TEXT NOT NULL,
+                version INTEGER NOT NULL,
+                sid INTEGER NOT NULL,
+                rule_hash TEXT NOT NULL,
+                rule_content TEXT NOT NULL,
+                origin_node_id TEXT NOT NULL,
+                status TEXT NOT NULL,
+                proposal_json TEXT NOT NULL,
+                received_at REAL NOT NULL,
+                PRIMARY KEY (rule_id, version)
             )
             """
         )
@@ -578,6 +606,7 @@ def process_fabric_submissions() -> None:
                         )
                     _maybe_enqueue_peer_sync(record, receipt)
                     _broadcast_committed_detection_to_mesh(record, receipt)
+                    _maybe_trigger_ai_rule_generation(record)
                 except FabricClientError as exc:
                     attempt = int(attempts) + 1
                     delay = min(300, 2 ** min(attempt, 8))
@@ -833,6 +862,47 @@ def _build_krap3_mesh_event(
             "evidence_reference": f"fabric:{fabric_tx_id}" if fabric_tx_id else "",
         },
     }
+
+
+def _maybe_trigger_ai_rule_generation(record: dict) -> None:
+    if not AI_AUTO_GENERATE_RULES or not AI_ENGINE_URL:
+        return
+    if record.get("record_type") != "DETECTION_EVENT":
+        return
+
+    def _submit() -> None:
+        try:
+            payload = dict(record.get("payload") or {})
+            alert = {
+                "event_id": record.get("event_id") or record.get("record_id"),
+                "attack_category": record.get("attack_category") or payload.get("attack_type"),
+                "detection_source": payload.get("detection_source") or payload.get("detected_by"),
+                "src_ip": payload.get("src_ip") or payload.get("source_ip"),
+                "dst_ip": payload.get("dst_ip") or payload.get("destination_ip"),
+                "dst_port": payload.get("dst_port") or payload.get("destination_port"),
+                "proto": payload.get("proto") or payload.get("protocol") or "tcp",
+                "uri_path": payload.get("uri_path") or payload.get("http_uri"),
+                "signature": payload.get("signature") or payload.get("alert_signature") or payload.get("attack_type"),
+                "confidence": payload.get("ensemble_probability") or payload.get("confidence"),
+                "timestamp": record.get("created_at"),
+                "flow_id": payload.get("flow_id"),
+            }
+            headers = {"Content-Type": "application/json"}
+            if AI_ENGINE_TOKEN:
+                headers["Authorization"] = f"Bearer {AI_ENGINE_TOKEN}"
+            body = json.dumps({"alert": alert, "recurring_count": 1}).encode("utf-8")
+            req = Request(
+                f"{AI_ENGINE_URL}/api/v1/ai/rules/generate",
+                data=body,
+                headers=headers,
+                method="POST",
+            )
+            with urlopen(req, timeout=15):
+                pass
+        except Exception as exc:
+            print(f"[ai-trigger] non-fatal error for {record.get('record_id')}: {type(exc).__name__}", flush=True)
+
+    threading.Thread(target=_submit, name="ai-rule-trigger", daemon=True).start()
 
 
 def _broadcast_committed_detection_to_mesh(record: dict, receipt: dict) -> None:
@@ -1647,6 +1717,24 @@ class CollectorHandler(BaseHTTPRequestHandler):
                 "outbox": outbox,
             })
             return
+        if parsed.path == "/api/v1/ai/rules/status":
+            deployer = AI_RULE_DEPLOYER
+            if deployer is None:
+                self.reply(200, {
+                    "node_id": NODE_ID,
+                    "ips_mode": SURICATA_IPS_MODE,
+                    "allow_drop_rules": SURICATA_ALLOW_DROP_RULES,
+                    "status": "unavailable",
+                    "ai_rule_count": 0,
+                    "active_ai_sids": [],
+                    "active_ai_rules": [],
+                })
+                return
+            try:
+                self.reply(200, {"node_id": NODE_ID, "ips_mode": SURICATA_IPS_MODE, **deployer.status()})
+            except Exception as exc:
+                self.reply(503, {"node_id": NODE_ID, "ips_mode": SURICATA_IPS_MODE, "status": "unavailable", "error": type(exc).__name__})
+            return
         if parsed.path == "/api/v1/rules/status":
             manager = RULE_MANAGER
             if manager is None or not manager.enabled:
@@ -1940,7 +2028,16 @@ class CollectorHandler(BaseHTTPRequestHandler):
                 "feature_record_id": record_id,
             })
             return
-        if parsed.path != "/peer/v1/rule-updates" and not self._has_authenticated_session():
+        ai_internal_paths = {
+            "/api/v1/ai/proposals/receive",
+            "/api/v1/ai/rules/deploy",
+            "/api/v1/ai/rules/revoke",
+        }
+        if (
+            parsed.path != "/peer/v1/rule-updates"
+            and not self._has_authenticated_session()
+            and not (parsed.path in ai_internal_paths and self._has_internal_node_token())
+        ):
             self.reply(401, {"error": "authentication_required"})
             return
         if parsed.path == "/peer/v1/rule-updates":
@@ -1996,6 +2093,117 @@ class CollectorHandler(BaseHTTPRequestHandler):
                 self.reply(400, {"error": str(exc)})
             except sqlite3.Error as exc:
                 self.reply(503, {"error": f"role_update_failed: {type(exc).__name__}"})
+            return
+        if parsed.path == "/api/v1/ai/proposals/receive":
+            body = self._read_json_body(32768)
+            if body is None:
+                return
+            proposal = body.get("proposal")
+            if not isinstance(proposal, dict):
+                self.reply(400, {"error": "proposal_object_required"})
+                return
+            rule_id = str(proposal.get("rule_id") or "").strip()
+            version = int(proposal.get("version") or 1)
+            sid = int(proposal.get("sid") or 0)
+            rule_hash = str(proposal.get("rule_hash") or "").strip()
+            rule_content = str(proposal.get("rule_content") or "").strip()
+            origin_node = str(proposal.get("generated_by") or "").strip()
+            if not rule_id or not rule_hash or not rule_content or sid <= 0:
+                self.reply(400, {"error": "invalid_ai_proposal_fields"})
+                return
+            computed = hashlib.sha256(" ".join(rule_content.split()).encode("utf-8")).hexdigest()
+            if computed != rule_hash:
+                self.reply(409, {"error": "rule_hash_mismatch"})
+                return
+            try:
+                with db_connection(timeout=10) as connection:
+                    existing = connection.execute(
+                        "SELECT rule_hash FROM ai_received_proposals WHERE rule_id=? AND version=?",
+                        (rule_id, version),
+                    ).fetchone()
+                    if existing is not None:
+                        if str(existing[0]) != rule_hash:
+                            self.reply(409, {"error": "rule_version_hash_conflict"})
+                            return
+                        self.reply(200, {"status": "ALREADY_RECEIVED", "node_id": NODE_ID, "rule_id": rule_id, "version": version})
+                        return
+                    connection.execute(
+                        "INSERT INTO ai_received_proposals(rule_id, version, sid, rule_hash, rule_content, origin_node_id, status, proposal_json, received_at) "
+                        "VALUES (?, ?, ?, ?, ?, ?, 'RECEIVED', ?, ?)",
+                        (rule_id, version, sid, rule_hash, rule_content, origin_node, json.dumps(proposal, ensure_ascii=False), time.time()),
+                    )
+                self.reply(200, {"status": "RECEIVED", "node_id": NODE_ID, "rule_id": rule_id, "version": version})
+            except sqlite3.Error as exc:
+                self.reply(503, {"error": f"proposal_receive_failed: {type(exc).__name__}"})
+            return
+        if parsed.path == "/api/v1/ai/rules/deploy":
+            deployer = AI_RULE_DEPLOYER
+            if deployer is None:
+                self.reply(503, {"error": "ai_rule_deployer_unavailable"})
+                return
+            body = self._read_json_body(16384)
+            if body is None:
+                return
+            try:
+                result = deployer.deploy_approved_rule(
+                    rule_id=str(body.get("rule_id") or ""),
+                    rule_content=str(body.get("rule_content") or ""),
+                    rule_hash=str(body.get("rule_hash") or ""),
+                    consensus_status=str(body.get("consensus_status") or ""),
+                    approved_nodes=list(body.get("approved_nodes") or []),
+                    participating_nodes=list(body.get("participating_nodes") or []),
+                    version=int(body.get("version") or 1),
+                    revision=int(body.get("revision") or 1),
+                )
+                if FABRIC_CLIENT is not None and FABRIC_CLIENT.status().get("ready"):
+                    try:
+                        org_name = os.environ.get("ORG_NAME", "").strip()
+                        rec = make_ledger_record(
+                            record_id=f"ai-rule-applied:{result['rule_id']}:v{result['version']}:{NODE_ID}",
+                            record_type="RULE_APPLIED",
+                            node_id=NODE_ID,
+                            org_name=org_name,
+                            payload={
+                                "status": result.get("status"),
+                                "sid": result.get("sid"),
+                                "consensus_verified": True,
+                                "approved_nodes": list(body.get("approved_nodes") or []),
+                                "ips_mode": SURICATA_IPS_MODE,
+                            },
+                            created_at=datetime.now(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z"),
+                            update_id=f"{result['rule_id']}-v{result['version']}",
+                            sid=int(result["sid"]),
+                            revision=int(result["revision"]),
+                            rule_hash=str(result["rule_hash"]),
+                            origin_node_id=str(body.get("origin_node_id") or NODE_ID),
+                            version=int(result["version"]),
+                        )
+                        with db_connection(timeout=10) as connection:
+                            _queue_fabric_record(connection, rec)
+                    except Exception:
+                        pass
+                self.reply(200, {"node_id": NODE_ID, **result})
+            except RuleLifecycleError as exc:
+                self.reply(exc.http_status, {"error": exc.code})
+            except Exception as exc:
+                self.reply(503, {"error": f"ai_rule_deploy_failed: {type(exc).__name__}"})
+            return
+        if parsed.path == "/api/v1/ai/rules/revoke":
+            deployer = AI_RULE_DEPLOYER
+            if deployer is None:
+                self.reply(503, {"error": "ai_rule_deployer_unavailable"})
+                return
+            body = self._read_json_body(4096)
+            if body is None:
+                return
+            try:
+                sid = int(body.get("sid") or 0)
+                result = deployer.revoke_sid(sid)
+                self.reply(200, {"node_id": NODE_ID, **result})
+            except RuleLifecycleError as exc:
+                self.reply(exc.http_status, {"error": exc.code})
+            except Exception as exc:
+                self.reply(503, {"error": f"ai_rule_revoke_failed: {type(exc).__name__}"})
             return
         if parsed.path == "/api/v1/rules/propose":
             body = self._read_json_body(8192)
@@ -2135,6 +2343,22 @@ class CollectorHandler(BaseHTTPRequestHandler):
             return None
         return body
 
+    def _has_internal_node_token(self) -> bool:
+        auth = (self.headers.get("Authorization") or "").strip()
+        if not auth.startswith("Bearer "):
+            return False
+        presented = auth[len("Bearer "):].strip()
+        if not presented:
+            return False
+        token_path = Path(os.environ.get("IPS_AUTH_NODE_TOKENS", "/run/ips-auth-internal")) / f"{NODE_ID}.token"
+        if not token_path.is_file():
+            return False
+        try:
+            expected = token_path.read_text(encoding="utf-8").strip()
+        except OSError:
+            return False
+        return bool(expected) and hmac.compare_digest(presented, expected)
+
     def _has_authenticated_session(self) -> bool:
         headers = {}
         cookie = self.headers.get("Cookie")
@@ -2203,7 +2427,7 @@ class LabVictimHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    global RULE_MANAGER, SYNC_RECEIVER, SYNC_OUTBOX, FABRIC_CLIENT
+    global RULE_MANAGER, AI_RULE_DEPLOYER, SYNC_RECEIVER, SYNC_OUTBOX, FABRIC_CLIENT
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,62}", NODE_ID):
         raise SystemExit("NODE_ID must be set before starting the EVE collector")
     if not 1 <= COLLECTOR_PORT <= 65535:
@@ -2223,6 +2447,15 @@ def main() -> None:
         approval_token=os.environ.get("SURICATA_RULE_APPROVAL_TOKEN", ""),
         approval_identity=os.environ.get("SURICATA_RULE_APPROVER", ""),
         audit=persist_rule_update,
+    )
+    AI_RULE_DEPLOYER = create_system_ai_rule_deployer(
+        ai_rule_file=Path(os.environ.get("SURICATA_AI_RULE", "/var/lib/ips-node/suricata/rules/ips-ai-generated.rules")),
+        config_file=Path(os.environ.get("SURICATA_CONFIG", "/var/lib/ips-node/suricata/config/suricata.yaml")),
+        interface=SURICATA_INTERFACE,
+        log_dir=Path(os.environ.get("SURICATA_LOG_DIR", "/var/log/suricata")),
+        socket_path=Path(os.environ.get("SURICATA_SOCKET_PATH", "/run/suricata/suricata-command.socket")),
+        allow_drop_rules=SURICATA_ALLOW_DROP_RULES,
+        ips_mode=SURICATA_IPS_MODE,
     )
     trust_file = Path(os.environ.get("IPS_PEER_TRUST_FILE", "/etc/ips-node/peers/trust.json"))
     trusted_peers = load_peer_trust(trust_file)

@@ -448,3 +448,25 @@ python .\scripts\run-teammate-bot.py --bot ddos --target http://127.0.0.1:18091 
 2. **Detection-Only Suricata Mode:** Suricata inspects traffic in non-blocking `--af-packet=eth0` (`alert` action) mode; live kernel packet dropping / firewall blocking is **not** claimed.
 3. **Experimental Live ML Status:** Live CICFlowMeter feature alignment with CIC-IDS2017 remains explicitly marked `feature_compatibility: "NOT_VERIFIED"` and `ml_status: "SCORED_EXPERIMENTAL"`.
 4. **Authorized Lab Constraints:** The attack simulator enforces loopback/RFC1918 and lab victim port restrictions (`18091`–`18096`, `8095`, `28085`), `1–120s` duration, `0.05–15.0 req/s` rate, and `1–20` brute-force attempts.
+
+---
+
+## 13. Phase 2 Extension — Distributed AI-Powered IPS
+
+Phase 2 is implemented additively on branch **`phase-2`** (branched from verified Phase 1 commit `4432ad8cdb5c48db4d836e5a217f805d9545e5cb`), keeping all Phase 1 services, original ML models, Hyperledger Fabric/KRAP3 code, attacker `.exe`, and teammate work intact.
+
+Full architecture, workflow diagram, API table, Ollama setup, ML retraining command, Docker commands, and troubleshooting live in **[`docs/phase2/PHASE2_ARCHITECTURE.md`](docs/phase2/PHASE2_ARCHITECTURE.md)**.
+
+### Key Phase 2 Additions
+- **Shared AI Engine (`ai/`, `docker/ai-engine/`, port `18098`):** FastAPI service sharing host Ollama (`OLLAMA_BASE_URL=http://host.docker.internal:11434`, default model `lfm3:1.7b`, ref `b36a103fe2f8`).
+- **System 1 + System 2 + LangGraph (`ai/agents/`, `ai/langgraph/workflow.py`):** Real `StateGraph` coordinating alert collection, deduplication, System 1 indicator triage, grounded Suricata rule generation (`SID 9500000–9899999`), static/safety validation, skeptical System 2 verification with non-overridable safety gates, unanimous consensus submission, and consensus-gated deployment.
+- **Unanimous Consensus & Audit (`ai/consensus/manager.py`, `docker/ips-node/fabric/chaincode/main.go`):** All configured participating nodes must approve the exact `(rule_id, version, rule_hash)`. Single `REJECT` blocks deployment; offline/missing nodes never shrink the approval threshold. Added Fabric chaincode record types `RULE_VOTE`, `RULE_CONSENSUS`, and `RULE_REVOKED`.
+- **Fail-Closed Suricata Deployment (`docker/ips-node/suricata/ai_rule_deployer.py`, `entrypoint.sh`):** Writes approved rules to separate `ips-ai-generated.rules`, validates with `suricata -T`, reloads via `suricatasc`, verifies loaded count, and rolls back automatically on failure. Defaults to alert-only (`SURICATA_IPS_MODE=ids`, `SURICATA_ALLOW_DROP_RULES=false`); opt-in `inline` (`NFQUEUE`) mode is available for isolated lab tests.
+- **Reproducible ML Retraining (`src/training/train_phase2_improved.py`, `src/evaluation/evaluate_phase2.py`):** Data-quality & leakage checks, tuned RF + XGBoost, validation F1 threshold tuning, safe `ml/models/phase2/` promotion, and 7 real PNG evaluation charts written to `ml/evaluation/latest/`.
+- **Unified Dashboard Tab (`k-ra3p-unified-ui/index.html`):** Added **`AI IPS Rules`** tab backed strictly by live `/ai/*` and `/collector/*` APIs.
+- **Sanitized Config Template:** Added [`.env.example`](.env.example).
+
+### Honest Phase 2 Pending Items
+- **Ollama `lfm3:1.7b`:** Host Ollama `v0.17.1` returned HTTP `412` on `ollama pull lfm3:1.7b` (upgrade Ollama to a newer version and run `ollama pull lfm3:1.7b`). Live LangGraph + System 1/2 execution was verified against installed `qwen2.5:1.5b-instruct-q4_K_M` via env override without changing the repo default `lfm3:1.7b`.
+- **CIC-IDS2017 Retraining:** Real CSV splits are not present on this host; `train_phase2_improved.py` and `evaluate_phase2.py` are verified end-to-end on isolated temporary data, and real retraining will run once the dataset path is provided.
+- **Live Inline Blocking (`NFQUEUE`):** Opt-in inline mode is implemented in `entrypoint.sh` and `AiRuleDeployer`, but live packet blocking has not yet been executed in an active inline container run.

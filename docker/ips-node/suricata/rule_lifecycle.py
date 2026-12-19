@@ -48,13 +48,14 @@ def stable_sid(candidate_id: str) -> int:
     return SID_MIN + int.from_bytes(digest[:8], "big") % (SID_MAX - SID_MIN + 1)
 
 
-def rule_sid(rule: str) -> int:
+def rule_sid(rule: str, *, allow_drop_rules: bool = False) -> int:
     if not isinstance(rule, str) or not rule or len(rule.encode("utf-8")) > MAX_RULE_BYTES:
         raise RuleLifecycleError("invalid_rule_size")
     if any(character in rule for character in ("\r", "\n", "\x00")):
         raise RuleLifecycleError("one_rule_per_request")
+    action_pattern = r"(?:alert|drop)" if allow_drop_rules else r"alert"
     match = re.fullmatch(
-        r"\s*alert\s+\S+\s+\S+\s+\S+\s+->\s+\S+\s+\S+\s+\((.*)\)\s*",
+        rf"\s*{action_pattern}\s+\S+\s+\S+\s+\S+\s+->\s+\S+\s+\S+\s+\((.*)\)\s*",
         rule,
     )
     if not match:
